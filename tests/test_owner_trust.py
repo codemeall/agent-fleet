@@ -86,6 +86,48 @@ class TrustReads(unittest.TestCase):
                          [f"checkout {self.repo.resolve()}"])
         self.assertFalse((self.home / ".claude.json").exists())
 
+    def linked_worktree(self) -> Path:
+        """self.repo as a git checkout with one commit, and a linked worktree of it (`git worktree add`)."""
+        git = lambda *args: subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+        git("init", "-q")
+        git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base")
+        linked = self.home / "linked"
+        git("worktree", "add", "-q", "--detach", str(linked))
+        return linked
+
+    def test_claude_trusts_a_linked_worktree_through_its_main_checkout(self):
+        """Claude Code reads a linked worktree's trust from its main checkout (checked on 2.1.334: no trust screen in
+        a worktree of a trusted checkout), so doctor run from one must not report it untrusted."""
+        linked = self.linked_worktree()
+        self.assertEqual(fleet.main_checkout(str(linked)), str(self.repo))
+        self.assertIsNone(fleet.main_checkout(str(self.repo)))            # a main checkout has none
+        self.assertIsNone(fleet.main_checkout(str(self.home)))            # nor a folder outside any repository
+        self.assertEqual(fleet.untrusted_labels(self.cfg, self.claude(), linked),
+                         [f"main checkout {self.repo} (this checkout is a git worktree of it)"])
+        (self.home / ".claude.json").write_text(json.dumps({"projects": {
+            str(self.repo): {"hasTrustDialogAccepted": True}}}))
+        self.assertEqual(fleet.untrusted_labels(self.cfg, self.claude(), linked), [])
+        (self.home / ".claude.json").write_text(json.dumps({"projects": {
+            str(linked): {"hasTrustDialogAccepted": True}}}))            # trusted by its own path: also no gap
+        self.assertEqual(fleet.untrusted_labels(self.cfg, self.claude(), linked), [])
+
+    def test_codex_reads_a_linked_worktrees_own_trust(self):
+        """Only Claude is known to follow the main checkout; Codex is still checked on the worktree's own path."""
+        linked = self.linked_worktree()
+        codex = provider("codex", trust="codex-flag", account_env="CODEX_HOME", default_home=str(self.home / "codex"))
+        (self.home / "codex").mkdir()
+        (self.home / "codex" / "config.toml").write_text(f'[projects."{self.repo}"]\ntrust_level = "trusted"\n')
+        self.assertEqual(fleet.untrusted_labels(self.cfg, codex, linked), [f"checkout {linked}"])
+
+    def test_auto_trust_from_a_linked_worktree_marks_the_main_checkout_too(self):
+        linked = self.linked_worktree()
+        (self.home / ".claude.json").write_text("{}")
+        self.cfg["defaults"]["auto_trust"] = True
+        self.assertEqual(fleet.prepare_trust(self.cfg, "claude", self.claude(), linked), "")
+        projects = json.loads((self.home / ".claude.json").read_text())["projects"]
+        self.assertEqual({path for path, entry in projects.items() if entry["hasTrustDialogAccepted"]},
+                         {str(linked), str(self.repo)})
+
     def test_codex_and_agy_read_their_own_stores(self):
         codex = provider("codex", trust="codex-flag", account_env="CODEX_HOME", default_home=str(self.home / "codex"))
         agy = provider("agy", trust="agy-settings")

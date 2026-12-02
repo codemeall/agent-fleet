@@ -1379,6 +1379,21 @@ class Runtime(RuntimeCase):
         self.assertTrue(ran.exists() and report.exists())                    # saved as launch saved it: it runs
         self.assertEqual(json.loads(receipt.read_text()), {"token": "tok", "returncode": 0})
 
+    def test_a_runner_that_refused_is_named_on_a_backend_that_types_nothing(self):
+        """Under tmux the launch line is the window's own command, so nothing typed can go wrong, but the runner can
+        still refuse (a cancelled launch, changed saved arguments). Before, launch said nothing and exited 0."""
+        receipt = Path(self.temp.name) / "01.tok.json"
+        receipt.write_text(json.dumps({"token": "tok", "returncode": fleet.LAUNCH_REFUSED, "refused": "cancelled"}))
+        w = {"id": "01", "token": "tok", "exit_file": str(receipt)}
+        tmux = type("Tmux", (), {"types_command": False, "read": lambda *a: ""})()
+        with patch.object(fleet.time, "sleep"):
+            line = REAL_START_LINE(tmux, "demo", w, 0)
+            self.assertIn("NOT STARTED 01: its runner would not start the worker (cancelled)", line or "")
+            receipt.write_text(json.dumps({"token": "tok", "returncode": 3}))   # a CLI that exited: as before
+            self.assertIn("NOT STARTED 01: its CLI exited 3 at start", REAL_START_LINE(tmux, "demo", w, 0))
+            receipt.unlink()                                                     # still running: nothing to say
+            self.assertIsNone(REAL_START_LINE(tmux, "demo", w, 0))
+
     def test_launch_names_a_runner_that_refused_its_launch_line(self):
         self.setup_run()
         real = self.fake_cmux
