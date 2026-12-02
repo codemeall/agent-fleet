@@ -35,7 +35,7 @@ CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CODEX_EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
 FLAGS = {  # name -> takes a value
     "claude": {"-p": False, "--output-format": True, "--model": True, "--effort": True, "--permission-mode": True,
-               "--permission-prompts": True, "--settings": True},
+               "--permission-prompts": True, "--settings": True, "--name": True},
     "codex": {"--json": False, "-m": True, "-c": True, "-s": True},
 }
 

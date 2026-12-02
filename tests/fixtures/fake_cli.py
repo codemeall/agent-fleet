@@ -43,6 +43,7 @@ import tomllib
 import uuid
 from pathlib import Path
 
+NAME_RE = re.compile(r"fleet [\w-]+/[\w-]+\Z")
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")  # `claude --help`
 CLAUDE_MODES = ("acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan")  # `claude --help` 2.1.318
@@ -53,7 +54,7 @@ CODEX_EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
 # the account-directory variable its adapter clears or sets.
 GRAMMAR = {
     "claude": {"flags": {"--session-id": True, "--resume": True, "--model": True, "--effort": True,
-                         "--permission-mode": True, "--settings": True},
+                         "--permission-mode": True, "--settings": True, "--name": True},
                "prompt": "positional", "quit": "/exit", "account": "CLAUDE_CONFIG_DIR"},
     "codex": {"flags": {"-m": True, "-c": True, "-s": True, "-a": True},
               "prompt": "positional", "quit": "/quit", "account": "CODEX_HOME"},
@@ -219,6 +220,8 @@ def check(cli: str, flags: dict, positional: list[str], want: dict) -> str:
             raise Refused("unexpected --permission-mode")
         elif mode is not None:
             one(flags, "--permission-mode", mode, CLAUDE_MODES)
+        if "--name" in flags and not NAME_RE.match(flags["--name"][0]):  # session_name: fleet <run>/<id>
+            raise Refused(f"--name {flags['--name'][0]!r} is not 'fleet <run>/<id>'")
         if "--settings" in flags:
             claude_settings(flags["--settings"][0])
         elif want.get("settings"):

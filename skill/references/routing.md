@@ -16,6 +16,8 @@ An unavailable explicit choice is a blocker to explain, not permission for a sil
 
 The plan step of the skill says when to use `heavy`, `standard` and `light`. `review` is for a dedicated read-only review of a writer's captured diff.
 
+Some tiers run the model the owner's own CLI is set to (`follow = "cli"`: Claude's `heavy` and `review`, Codex's `heavy`, `standard` and `review`), so the model behind a tier differs between machines. `fleet doctor` shows what each tier runs here; plan by tier and let the config choose, and name a model only when the owner asks for one ([keeping models current](providers.md#keeping-models-current)).
+
 Take consequential work first, balance ready providers without exceeding global or provider caps, and queue remaining tickets. Never raise caps merely to avoid waiting. Waves require satisfied blockers and disjoint exact file scopes (a worktree run allows overlapping files). A `needs-verification` report does not free a slot: the process must exit.
 
 ## Warm workers

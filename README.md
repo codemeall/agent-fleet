@@ -4,7 +4,7 @@ Run a fleet of coding-agent CLIs (Claude Code, Codex, Cursor) led by the agent y
 
 The lead turns approved tickets into a saved execution plan, picks a worker model and effort for each ticket, watches progress, and verifies every result before dependents start. Workers share one Git checkout with explicit file ownership, or each work in their own Git worktree when you ask. **You keep control of commits and publishing.**
 
-> **Preview `0.1.0-preview.40`.** Claude Code and Codex are the supported, enabled worker adapters. Bundled adapters for Cursor, Antigravity and OpenCode ship disabled until launch is proven on them. Live compatibility depends on your installed CLI versions, account models and local permissions. MIT licensed.
+> **Preview `0.1.0-preview.41`.** Claude Code and Codex are the supported, enabled worker adapters. Bundled adapters for Cursor, Antigravity and OpenCode ship disabled until launch is proven on them. Live compatibility depends on your installed CLI versions, account models and local permissions. MIT licensed.
 
 - [Quick start](#quick-start)
 - [Installation](#installation)
@@ -28,7 +28,8 @@ The lead turns approved tickets into a saved execution plan, picks a worker mode
 npx skills add codemeall/agent-fleet -g -a claude-code -a codex -a cursor
 
 # 2. Check the terminal backend (tmux, or cmux), Python and worker CLIs
-~/.claude/skills/fleet/bin/fleet doctor
+#    (the skills CLI keeps its copy in ~/.agents/skills/fleet and links ~/.claude/skills/fleet to it)
+~/.agents/skills/fleet/bin/fleet doctor
 ```
 
 Restart your agent host in any terminal with tmux installed (workers run headless; `fleet agents` shows them), or inside a cmux workspace if you choose `backend=cmux`, and ask:
@@ -44,7 +45,9 @@ A worker stops at its CLI's folder-trust screen until someone answers it. Open `
 - **Python 3.11+** and **Git**, plus a terminal backend for the workers:
   - **[tmux](https://github.com/tmux/tmux)** 3.0+ (macOS or Linux, including SSH sessions and containers), the default: headless workers you open with `fleet agents`, or
   - **[cmux](https://github.com/manaflow-ai/cmux)** (macOS) running with a reachable socket, optional, for workers in visible panes beside the lead (`backend=cmux`)
-- At least one installed, authenticated worker CLI: `claude` or `codex` (`cursor-agent`, `agy` and `opencode` adapters ship disabled; `fleet provider enable <name>` turns one on)
+- At least one installed, authenticated worker CLI: `claude` or `codex` (`cursor-agent`, `agy` and `opencode` adapters ship disabled; `fleet provider enable <name>` turns one on). The default review mode has a second model family review each heavy ticket, so it needs both; with one CLI, ask for `review=off` and give the lead your reason
+- Workers run the models your own CLIs are set to: Claude's heavy and review tiers read `~/.claude/settings.json`, and Codex's heavy, standard and review tiers read `~/.codex/config.toml`, then Codex's own model list. `fleet doctor` shows what each tier runs, and a tier `model` in your config pins one ([providers](skill/references/providers.md#keeping-models-current))
+- If `fleet doctor` says a tier model is `NOT OFFERED`, your account does not list that model: `fleet models <provider>` shows what it does, and one tier line in your config picks another
 - **Node.js 18+** for the installer (not needed at runtime)
 
 The lead host must be allowed to use the local shell, the repository and cmux or tmux. Installing the skill does not grant those permissions; see [host setup](skill/references/harnesses.md).
@@ -455,7 +458,7 @@ A headless worker's window stays open after it exits, so the lead (and you) can 
 
 #### Where you see your workers
 
-The agent panels hosts build in (Claude Code's agent panel, Codex's, Antigravity's Agent Manager) list only the agents that host started itself, and none offers a public way to add others. So Fleet shows its workers beside them, wherever you talk to the lead, and you need no step of your own: when a run starts, the lead relays a `WATCH` line that says where they are. The views show every active Fleet session on your computer, not only the current checkout's.
+Each host's own agent view covers only that host's CLI. Claude Code's `claude agents` lists every Claude Code session running on the computer, so a Fleet worker on Claude appears there as one more interactive session. Fleet names it `fleet <run>/<id>`, so you can tell it from your own sessions (checked on 2.1.333 with a session in a detached tmux window). Codex's `codex agents` lists saved Codex threads; whether it shows a running Fleet worker as live was not checked (0.172.0). Antigravity's Agent Manager lists what it started itself. None shows another provider's workers or what Fleet knows (handed back, blocked, in review), and none offers a public way to add them. So Fleet shows its workers beside them, wherever you talk to the lead, and you need no step of your own: when a run starts, the lead relays a `WATCH` line that says where they are. The views show every active Fleet session on your computer, not only the current checkout's.
 
 | You lead from | You see the workers in |
 | --- | --- |
@@ -547,7 +550,7 @@ LEAD 520K nearing the dumb zone (600K): keep reads lean; the owner decides wheth
 LEAD 610K dumb zone (from 600K): tell the owner once and keep working; prepare a handoff or compaction only when they ask (references/lead-context.md)
 ```
 
-Window sizes differ by host and setting: Claude Code runs Opus 5.5 with a 1M window and auto-compacts near 967K. Codex runs gpt-6.1-sol and the gpt-6 models at 272K by default (258K usable) and can be raised to 872K in Codex's config, although the API model offers 1.05M. A status line in Claude Code works alongside Fleet; set it to the same marks so its colours match.
+Window sizes differ by host and setting: Claude Code runs Opus 5.5 with a 1M window and auto-compacts near 967K. Codex runs its gpt-6 models (gpt-6.2-sol among them) at 272K by default (258K usable) and can be raised to 872K in Codex's config, although the API model offers 1.05M. A status line in Claude Code works alongside Fleet; set it to the same marks so its colours match.
 
 ### Limits
 
@@ -589,7 +592,7 @@ Window sizes differ by host and setting: Claude Code runs Opus 5.5 with a 1M win
 | Cloud-only session | Needs an explicit connection to a machine that can run the workers |
 | Other providers or accounts | Configure and test an adapter yourself |
 
-The lead host, worker CLI, provider account and model family are independent choices. For example, a Claude lead can run Codex workers, and Cursor can serve several model families. The bundled model IDs are examples that depend on your account, so check which IDs and effort levels you can actually use before assigning work.
+The lead host, worker CLI, provider account and model family are independent choices. For example, a Claude lead can run Codex workers, and Cursor can serve several model families. The bundled model IDs are examples that depend on your account, and the Claude and Codex tiers that follow your CLI run its model instead, so check with `fleet doctor` which IDs and effort levels you can actually use before assigning work.
 
 [providers.toml](skill/providers.toml) holds launch templates, login checks, shutdown keys and tiers. Claude Code, Codex and Cursor ship on. The `claude-co` example, Antigravity and OpenCode ship off. The `grok` and `muse` placeholders ship off and can't be turned on until someone fills in and tests their adapter.
 
@@ -645,7 +648,7 @@ The lead carries `skill/SKILL.md` on every turn of a run, so a test holds it to 
 
 The Codex bundle's `agents/openai.yaml` lets Codex pick the skill itself, as Claude Code can. Add it through a configured Codex plugin marketplace, because `codex plugin add` takes a marketplace selector rather than a local path. Codex marketplace discovery still needs live validation, so the portable skill install is the common path for all three hosts.
 
-**Releasing:** bump the version in `package.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `plugin-manifests/codex.json`. Run the checks above and `npm pack`, then inspect the tarball. Once npm publishing is set up, publish with `npm publish --access public --tag preview`. Setup, build and tests never publish anything.
+**Releasing:** bump the version in `package.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `plugin-manifests/codex.json`, `VERSION` in `skill/bin/fleet` and the preview banner at the top of this file, and rename the changelog's `Unreleased` heading. Run the checks above and `npm pack`, then inspect the tarball. Once npm publishing is set up, publish with `npm publish --access public --tag preview`. Setup, build and tests never publish anything.
 
 ### Terminal backends
 

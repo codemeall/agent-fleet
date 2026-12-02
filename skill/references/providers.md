@@ -11,9 +11,9 @@ What each shipped adapter was last checked against, from the changelog and the r
 | Adapter | CLI (`bin`) | Version | Checked | How |
 | --- | --- | --- | --- | --- |
 | `claude`, `claude-co` | Claude Code (`claude`) | 2.1.318 (2.1.284 earlier); 2.1.326 for the quit sequence and the permission prompt | 2026-11-04 (2026-09-30; 2026-11-17) | Flags read from `--help` only; on 2.1.326, `/exit` was live-checked in tmux at an idle prompt and at a Bash permission prompt, with and without `escape` first |
-| `codex` | Codex CLI (`codex`) | 0.156.1; tier models from 0.159's catalog; 0.167.0 for the quit sequence and the rate-limit menu | 2026-09-30 (2026-11-17) | Flags read from `--help` only; on 0.167.0, `/quit` was live-checked in tmux after a turn, with and without `notice.hide_rate_limit_model_nudge`, and at an approval prompt, with and without `escape` first |
+| `codex` | Codex CLI (`codex`) | 0.156.1; tier models from 0.172.0's catalog (2026-12-01); 0.167.0 for the quit sequence and the rate-limit menu | 2026-09-30 (2026-11-17) | Flags read from `--help` only; on 0.167.0, `/quit` was live-checked in tmux after a turn, with and without `notice.hide_rate_limit_model_nudge`, and at an approval prompt, with and without `escape` first |
 | `cursor` | Cursor Agent (`cursor-agent`) | 2026.09.28-64d2043 | 2026-09-30 | Flags read from `--help` only |
-| `agy` | Antigravity (`agy`) | 1.3.0 live; models and efforts listed on 1.3.1 and 1.4.8 | 2026-10-06 (listing 2026-10-27) | Live-checked on 1.3.0; 1.4.8 only listed, not launched |
+| `agy` | Antigravity (`agy`) | 1.3.0 live; models and efforts listed on 1.3.1, 1.4.8 and 1.5.21 | 2026-10-06 (listing 2026-12-01) | Live-checked on 1.3.0; later versions only listed, not launched |
 | `opencode` | OpenCode (`opencode`) | 1.18.34 | 2026-10-06 | Live-checked |
 
 `tests/test_adapters_smoke.py` runs every shipped adapter through `fleet launch`, `wait` and `stop` in headless tmux against a fake executable named after its `bin`, which accepts only the exact command line the adapter builds (model, effort, session and resume fragments, Codex's `-c` overrides, Cursor's `--trust`, OpenCode's `--prompt`) and quits only on the adapter's own quit sequence. Those tests use fakes: they prove the launch line's shape and the quit sequence, not that a CLI version accepts them, that the account is signed in or that a model is offered. Re-check a CLI live after it changes its flags, and update this table.
@@ -182,7 +182,31 @@ An implementation worker normally runs in a TUI and Fleet drives it by typing (#
 
 ## Keeping models current
 
-Tier models are pinned on purpose: plans record the exact model and cross-family review needs a known family. When a provider ships new models, `fleet models <provider> [filter]` lists what the account offers, then override the tier in the user config (with `family` for a mixed adapter) and run `fleet doctor`. No Fleet release is needed. Shipped defaults are refreshed in releases and noted in the changelog.
+A tier with `follow = "cli"` runs the model the CLI itself is set to on this machine, so it keeps up with your CLI without an edit. Fleet reads two files in the CLI's account directory, in this order, and runs the tier's own `model` when neither names one:
+
+1. `model_config`: the CLI's config file, and its `model` key (what the CLI's own model picker saved).
+2. `model_catalog`: the CLI's cached model catalog, and the first model it lists (by its `priority`) that is neither hidden nor being retired. It is read only when the config file names no model.
+
+Only these user-level files are read. A project's own `.claude/settings.json`, a managed policy, `ANTHROPIC_MODEL` and a Codex profile are not, so where one of those changes your CLI's model, pin the tier. A `model` value that is not a plain model ID (it has a space, or starts with `-`) is not used, and the tier runs its own model.
+
+The followed model is whatever your CLI is set to, with no floor: Claude Code set to `sonnet` or `haiku` runs heavy tickets and their reviews on it, and Claude Code set to `fable` runs them on Fable. With `agents=<provider>:<model>` routing, the listed model still overrides the tier.
+
+| Provider | Tiers that follow | Read from | Without either |
+| --- | --- | --- | --- |
+| Claude | `heavy`, `review` | `~/.claude/settings.json` (`model`) | `opus` |
+| Codex | `heavy`, `standard`, `review` | `~/.codex/config.toml` (`model`), then `~/.codex/models_cache.json` | `gpt-6.2-sol` |
+| Cursor, Antigravity, OpenCode | none | | their shipped tier models |
+
+The other tiers stay as written: Claude's `standard` and `light` use the `sonnet` alias, which Claude Code itself points at the newest Sonnet, and Codex's `light` stays on its small model. A second account (`extends`) reads its own directory. `fleet doctor` names the tiers that follow, the model and the file (`tiers heavy, review follow the CLI's model (fable, from its settings.json)`), and checks that model like any other tier model. A plan still records the exact model each ticket was planned with, and every command reads the files again, so a model you change in the CLI applies to tickets planned after that.
+
+To pin a tier, set its `model` in your config: that turns the shipped follow off for that tier. Add `follow = "cli"` beside it to keep following with your own fallback. To follow on another adapter, give it `model_config` (and `default_home`) and set `follow = "cli"` on a tier. Use it only where the CLI's file holds an ID its `--model` flag takes: Antigravity's settings hold a display name and Cursor's hold an ID in another form, so those two stay as written.
+
+```toml
+[providers.codex.tiers.heavy]
+model = "gpt-6.1-sol"        # pinned: no longer follows ~/.codex/config.toml
+```
+
+For the tiers that do not follow: when a provider ships new models, `fleet models <provider> [filter]` lists what the account offers, then override the tier in the user config (with `family` for a mixed adapter) and run `fleet doctor`. No Fleet release is needed. Shipped defaults are refreshed in releases and noted in the changelog.
 
 ## Allowed models
 
@@ -190,7 +214,7 @@ Tier models are pinned on purpose: plans record the exact model and cross-family
 
 | Provider | Shipped `models_allow` |
 | --- | --- |
-| Claude | Aliases `opus`, `sonnet`, `fable` and full IDs `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-1`, `claude-haiku-5-5` (the CLI cannot list models, so only a launch proves your plan offers one) |
+| Claude | Aliases `opus`, `sonnet`, `fable` and full IDs `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`, `claude-fable-5-1`, `claude-haiku-5-5` (the CLI cannot list models, so only a launch proves your plan offers one) |
 | Cursor, OpenCode | None: every model the account lists, with families from `family_prefixes` |
 | Codex, Antigravity | None: the live list is used as is |
 
@@ -204,9 +228,11 @@ Codex's list comes from `codex debug models`, a debug command that refreshes its
 
 ## Claude Code
 
-The default `claude` adapter passes `--permission-mode acceptEdits` for workers (see [permission profiles](#permission-profiles)) and keeps interactive permission controls for everything that mode still asks about, plus Fleet's [hooks](#claude-hooks): each worker's edits are kept to its own files, and a permission prompt or an idle worker wakes the lead as `PERMISSION` or `IDLE`. Its reviewers and investigators launch with `--permission-mode manual`; with hooks their report write is allowed and every other edit is refused by the guard or, if the guard cannot run, asks; with hooks off they ask before writing even their report ([profiles](#permission-profiles)), unless the owner sets `review_transport = "headless"`, which runs them as `claude -p` with those prompts denied ([headless reviewers](#headless-reviewers)). `opus`, `sonnet` and `fable` are aliases for the newest model of each line; pin a full ID such as `claude-opus-5-5` when the plan must record an exact version. Effort support depends on the installed CLI and model. Do not respond to a permission denial by switching account or bypassing the host's controls.
+The default `claude` adapter passes `--permission-mode acceptEdits` for workers (see [permission profiles](#permission-profiles)) and keeps interactive permission controls for everything that mode still asks about, plus Fleet's [hooks](#claude-hooks): each worker's edits are kept to its own files, and a permission prompt or an idle worker wakes the lead as `PERMISSION` or `IDLE`. Its reviewers and investigators launch with `--permission-mode manual`; with hooks their report write is allowed and every other edit is refused by the guard or, if the guard cannot run, asks; with hooks off they ask before writing even their report ([profiles](#permission-profiles)), unless the owner sets `review_transport = "headless"`, which runs them as `claude -p` with those prompts denied ([headless reviewers](#headless-reviewers)). `opus`, `sonnet` and `fable` are aliases for the newest model of each line; pin a full ID such as `claude-opus-5-5` when the plan must record an exact version. The `heavy` and `review` tiers run the model your own Claude Code is set to ([keeping models current](#keeping-models-current)). Effort support depends on the installed CLI and model. Do not respond to a permission denial by switching account or bypassing the host's controls.
 
 `claude-co` is a disabled example of a second account using `CLAUDE_CONFIG_DIR=~/.claude-co`. Turn it on with `fleet provider enable claude-co` only after the owner has signed that account in. It must receive a self-contained prompt; do not assume the same plugins exist under both configurations. Both accounts use Anthropic-family models, so switching between them does not satisfy cross-family review.
+
+Claude workers start with `--name 'fleet <run>/<id>'` (the adapter's `session_name` fragment), so Claude Code's own session views, `claude agents` and the `/resume` picker, say which ticket each session runs. Checked on Claude Code 2.1.333: a session started in a detached tmux window with `--name` and `--session-id` is listed by `claude agents --json` under that name. Set `session_name = ""` under `[providers.claude]` to leave workers unnamed. Codex has no flag that names a session at launch (`codex --help`, 0.172.0), so its workers stay unnamed.
 
 Claude workers start with `--session-id` set to a UUID Fleet records, so `fleet launch --resume` can continue the same conversation with `--resume` after a usage limit resets. A session stays with the account that ran it. Other adapters can opt in through the `session` and `resume` fields in `providers.toml`.
 
@@ -345,7 +371,7 @@ Keep `-c notice.hide_rate_limit_model_nudge=true` in any launch line of your own
 
 Codex workers have no `session` or `resume`, so `launch --resume` and [warm workers](commands.md#warm-workers) (`launch --after`) refuse them. Codex can resume a session by its ID (`codex resume <SESSION_ID> [PROMPT]`), but it picks that ID itself: no public flag names a new session at launch, so Fleet cannot record one. Checked in the source of `openai/codex` at `main` commit `49f0c60` (2026-11-05): `codex-rs/cli/src/main.rs` (`ResumeCommand`) and `codex-rs/tui/src/cli.rs` (`resume_session_id` is internal and set only by `codex resume`). Codex is not installed here and its docs site was blocked from this session, so neither `codex --help` nor the docs were read.
 
-Use model IDs and effort levels supported by the authenticated account. The shipped OpenAI IDs are examples. Model changes must be reflected in the plan and recorded worker metadata; do not silently switch a running worker's model in its UI and leave routing records stale.
+Use model IDs and effort levels supported by the authenticated account. The `heavy`, `standard` and `review` tiers run the model your own Codex is set to ([keeping models current](#keeping-models-current)); the shipped OpenAI IDs are what they run when Codex's files name none. Model changes must be reflected in the plan and recorded worker metadata; do not silently switch a running worker's model in its UI and leave routing records stale.
 
 ## Cursor
 
@@ -357,11 +383,11 @@ Cursor has no [turn signals](#turn-signals): its hooks were not checked against 
 
 ## Antigravity
 
-`agy` ships disabled. To use it, install and sign in to `agy`, run `fleet provider enable agy`, then `fleet doctor agy`. It was checked live with agy 1.3.0: launch with an interactive first prompt (`-i`), follow-up input, `/exit` back to the shell, `doctor` and `fleet models agy`. `/exit` is the verified quit sequence. Its models and efforts were refreshed from `agy models` and `agy --help` on 1.3.1 and 1.4.8: neither offers Gemini Pro, so every tier uses Gemini 3.8 Flash (heavy and review at `gemini-3.8-flash-high`).
+`agy` ships disabled. To use it, install and sign in to `agy`, run `fleet provider enable agy`, then `fleet doctor agy`. It was checked live with agy 1.3.0: launch with an interactive first prompt (`-i`), follow-up input, `/exit` back to the shell, `doctor` and `fleet models agy`. `/exit` is the verified quit sequence. Its models were refreshed from `agy models` on 1.5.21 (2026-12-01), which lists only Gemini 4 Hydrogen at four thinking levels: heavy, standard and review use `gemini-4-hydrogen-high`, light uses `gemini-4-hydrogen-medium`. The Gemini 3.8 Flash IDs shipped before are no longer offered, and doctor failed on them. Nothing was launched on 1.5.21.
 
 - It runs in `accept-edits` mode: file edits are approved automatically, shell commands still ask. A worker's checks (even `git status`) wait at a prompt until someone answers it in the pane, so watch `fleet peek` after launch.
 - On first use in a folder it asks whether to trust it. With `auto_trust` on, launch adds the repo to its trusted workspaces first ([Folder trust](#folder-trust)); otherwise the owner answers, once per checkout.
-- The model ID names a thinking level (`gemini-3.8-flash-medium`) and `--effort` sets reasoning effort; tiers set both.
+- The model ID names a thinking level (`gemini-4-hydrogen-medium`) and `--effort` sets reasoning effort; tiers set both.
 - Its account also offers Claude and GPT-OSS models. `family_prefixes` labels them by name (`gemini-` as Google, `claude-` as Anthropic, `gpt-oss-` as OpenAI), so an Antigravity Claude model cannot review a Claude writer, and a model agy adds later under those names needs no config edit.
 - It cannot name a session at launch (only resume one with `--conversation`), so `fleet launch --resume` does not apply.
 
@@ -407,8 +433,8 @@ For every new adapter, test a harmless local ticket, multiple waves, a required 
 | --- | --- |
 | Top level | `defaults`, `providers`, `lead_context` |
 | `[defaults]` | `workspace`, `routing`, `prefer`, `max_parallel`, `review`, `review_rounds`, `gate`, `gate_rounds`, `supervise`, `auto_trust`, `backend`, `tmux_socket`, `max_workers`, `max_wall_minutes`, `scope_ignore`, `permission_ceiling`, `check_policy`, `scope_permissions`, `review_transport`, `headless_timeout_minutes`, `worktree_root`, `worktree_setup`, `warm_max`, `warm_context_tokens`, `plan_first`, `acceptance`, `accept_checks`, `check_env`, `implementation_transport`, `watch` |
-| `[providers.<name>]` | `enabled`, `placeholder`, `extends`, `bin`, `bin_aliases`, `launch`, `profiles`, `session`, `resume`, `quit`, `login`, `login_ok`, `account_env`, `env`, `trust`, `models`, `model_config`, `default_home`, `model_note`, `models_allow`, `model_families`, `family_prefixes`, `efforts`, `family`, `plugins`, `max`, `tiers`, `hooks`, `signals`, `headless`, `review_transport`, `headless_worker`, `implementation_transport`, `add_dir`, `prompt_marks` |
-| `[providers.<name>.tiers.<tier>]` | `model`, `effort`, `family` (any tier name) |
+| `[providers.<name>]` | `enabled`, `placeholder`, `extends`, `bin`, `bin_aliases`, `launch`, `profiles`, `session`, `resume`, `quit`, `login`, `login_ok`, `account_env`, `env`, `trust`, `models`, `model_config`, `model_catalog`, `default_home`, `model_note`, `models_allow`, `model_families`, `family_prefixes`, `efforts`, `family`, `plugins`, `max`, `tiers`, `hooks`, `signals`, `headless`, `review_transport`, `headless_worker`, `implementation_transport`, `add_dir`, `session_name`, `prompt_marks` |
+| `[providers.<name>.tiers.<tier>]` | `model`, `effort`, `family`, `follow` (any tier name) |
 | `[providers.<name>.profiles.<role>]` | `args`, `level`; the roles are `worker` and `review` |
 | `[lead_context.<host>]` | `warn_at`, `dumb_at`; the hosts are `claude` and `codex`. Here another host or key is already an error |
 

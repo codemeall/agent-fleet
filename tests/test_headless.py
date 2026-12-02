@@ -671,7 +671,7 @@ class HeadlessLive(FleetCase):
         self.assertIn("q: exited", self.fleet("stop", "live", "q"))  # it had already exited
         self.assertIn("q: closed", self.fleet("stop", "live", "q", "--close"))
         [call] = [json.loads(line) for line in (self.log / "claude.jsonl").read_text().splitlines()]
-        self.assertEqual(call["argv"][:3], ["-p", "--output-format", "json"])
+        self.assertEqual(call["argv"][:5], ["--name", "fleet live/q", "-p", "--output-format", "json"])
 
     def test_stop_ends_a_running_headless_run_in_tmux(self):
         self.expect.write_text(json.dumps(dict(self.want, mode="sleep")))

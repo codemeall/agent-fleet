@@ -79,7 +79,8 @@ class ProviderConfig(unittest.TestCase):
 
     def test_claude_allows_its_aliases_and_pinned_ids(self):
         claude = self.cfg["providers"]["claude"]
-        for model in ("fable", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-haiku-5-5"):
+        for model in ("fable", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1",
+                      "claude-haiku-5-5"):
             fleet.check_allowed(claude, "claude", model)
 
     def test_claude_names_its_session_and_can_resume_it(self):
@@ -112,8 +113,8 @@ class ProviderConfig(unittest.TestCase):
         self.assertEqual(cfg["defaults"]["max_parallel"], 3)
         self.assertEqual(cfg["defaults"]["routing"], "auto")
         self.assertFalse(cfg["providers"]["agy"]["enabled"])
-        self.assertEqual(cfg["providers"]["codex"]["tiers"]["standard"],
-                         {"model": "gpt-6-luna", "effort": "medium"})
+        self.assertEqual(cfg["providers"]["codex"]["tiers"]["standard"],   # a model set here is a pin: follow is off
+                         {"model": "gpt-6-luna", "effort": "medium", "follow": ""})
         self.assertEqual(cfg["providers"]["codex"]["bin"], "codex")
 
     def test_scope_ignore_defaults_and_must_be_relative_paths(self):
