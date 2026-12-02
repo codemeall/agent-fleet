@@ -4,7 +4,7 @@ Run a fleet of coding-agent CLIs (Claude Code, Codex, Cursor) led by the agent y
 
 The lead turns approved tickets into a saved execution plan, picks a worker model and effort for each ticket, watches progress, and verifies every result before dependents start. Workers share one Git checkout with explicit file ownership, or each work in their own Git worktree when you ask. **You keep control of commits and publishing.**
 
-> **Preview `0.1.0-preview.40`.** Claude Code and Codex are the supported, enabled worker adapters. Bundled adapters for Cursor, Antigravity and OpenCode ship disabled until launch is proven on them. Live compatibility depends on your installed CLI versions, account models and local permissions. MIT licensed.
+> **Preview `0.1.0-preview.41`.** Claude Code and Codex are the supported, enabled worker adapters. Bundled adapters for Cursor, Antigravity and OpenCode ship disabled until launch is proven on them. Live compatibility depends on your installed CLI versions, account models and local permissions. MIT licensed.
 
 - [Quick start](#quick-start)
 - [Installation](#installation)
