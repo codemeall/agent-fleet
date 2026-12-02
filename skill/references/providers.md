@@ -18,6 +18,21 @@ What each shipped adapter was last checked against, from the changelog and the r
 
 `tests/test_adapters_smoke.py` runs every shipped adapter through `fleet launch`, `wait` and `stop` in headless tmux against a fake executable named after its `bin`, which accepts only the exact command line the adapter builds (model, effort, session and resume fragments, Codex's `-c` overrides, Cursor's `--trust`, OpenCode's `--prompt`) and quits only on the adapter's own quit sequence. Those tests use fakes: they prove the launch line's shape and the quit sequence, not that a CLI version accepts them, that the account is signed in or that a model is offered. Re-check a CLI live after it changes its flags, and update this table.
 
+### Live smoke, 2026-12-02
+
+`fleet smoke --providers claude,codex --yes-paid` and two hand-run waves, on Claude Code 2.1.334, Codex CLI 0.172.0 and tmux 3.6a, in throwaway repositories with `auto_trust` on. Each ticket wrote one line to one file, checked with `grep -qx`.
+
+| What ran | Result |
+| --- | --- |
+| The smoke on the shipped defaults (TUI writers, TUI reviewers) | Both writers handed back (about 20 s and 45 s) and the Claude ticket was reviewed by Codex and accepted. The Claude reviewer stopped at a permission prompt in one run of two, for `shasum`: manual mode asks before any command outside Claude's read-only set |
+| The smoke with `review_transport = "headless"` | All 14 steps passed: both tickets written, cross-reviewed and accepted, and `check` clean |
+| Two TUI writers, then `tmux kill-server` 12 s after launch | Both runners wrote their exit receipts. `wait` printed `EXITED` for each within 10 s and never a bare `TIMEOUT`; no process was left. `launch <id> --resume` (Claude) and `launch <id>` (Codex) started a new server, and both handed back with their gate passing |
+| Two [headless workers](#headless-workers), with `scope_permissions` on | Each edited only its own file, replied with a `needs-verification` report and exited. `fleet stop` ended a running Codex worker in about a second and left no process |
+
+Before the prompt rule added after 0.1.0-preview.41, the same smoke stopped at a Claude permission prompt three ways: a first command that used a shell variable ("A variable in this command can't be checked before it runs"), `echo "grep exit: $?"` chained after the ticket's check, and a reviewer's `shasum` and `xxd`. Fleet answers none of them ([prompts Fleet never answers](#prompts-fleet-never-answers)); in a real run `wait` reports the worker `STALLED` and the owner answers in its pane.
+
+Not covered: cmux, a worktree run, Cursor, Antigravity, OpenCode, and Codex's `notify` signal on its own.
+
 ### Profile flags checked
 
 What was checked on 2026-11-05 for the [launch profiles](#permission-profiles). Only Claude Code is installed where this was done; nothing was launched.
@@ -280,7 +295,7 @@ Checked on 2026-11-05 against the docs and the installed CLI; no real Claude wor
 | `acceptEdits` auto-approves edits and `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` in the working directory | [permission modes](https://code.claude.com/docs/en/permission-modes), "acceptEdits" | Set on the worker profile (`--permission-mode acceptEdits`), with ask rules for `rm`, `rmdir`, `mv`, `cp` and `sed` in the worker's settings. Review and headless stay `manual`. `auto` and `bypassPermissions` are not passed |
 | `--settings <file-or-json>`, `--permission-mode` choices | `claude --help`, 2.1.318 | As above |
 
-**Assumption, not checked live:** that an `Edit(//…)` allow rule from a `--settings` file approves a `Write` to that path in manual mode without a prompt. The docs say so, but no signed-in Claude has run it; if it does not, the reviewer asks for its report write, as with hooks off. Check it with `fleet smoke` on a signed-in Claude and record it here. `tests/test_claude_hooks.py` runs the hooks with the documented JSON, and the strict fake runs a settings file's `PreToolUse` and `Stop` hooks around its own writes. Those tests prove Fleet's half, not Claude's.
+**Checked live on 2.1.334 (2026-12-02):** an `Edit(//…)` allow rule from a `--settings` file approves a `Write` to that path in manual mode without a prompt. In `fleet smoke`, a TUI reviewer in manual mode wrote its new report file and handed back with nobody at the pane. `tests/test_claude_hooks.py` runs the hooks with the documented JSON, and the strict fake runs a settings file's `PreToolUse` and `Stop` hooks around its own writes. Those tests prove Fleet's half, not Claude's.
 
 ## Turn signals
 
