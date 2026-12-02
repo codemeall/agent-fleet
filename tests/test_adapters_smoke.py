@@ -160,7 +160,8 @@ class AdapterSmoke(FleetCase):
     def test_claude(self):
         self.launch_report_stop("claude")
         [call] = self.calls("claude")
-        self.assertEqual(call["argv"][:2], ["--session-id", self.worker()["session"]])
+        self.assertEqual(call["argv"][:4], ["--name", "fleet smoke/01",    # named for `claude agents`
+                                            "--session-id", self.worker()["session"]])
 
     def test_claude_co(self):
         want = self.launch_report_stop("claude-co")
@@ -237,7 +238,7 @@ class AdapterSmoke(FleetCase):
         self.report_then_stop("claude")
         first, again = self.calls("claude")
         self.assertEqual((first["resume"], again["resume"]), (False, True))
-        self.assertEqual(again["argv"][:2], ["--resume", session])
+        self.assertEqual(again["argv"][:4], ["--name", "fleet smoke/01", "--resume", session])
         self.assertEqual(self.worker()["session"], session)
 
 

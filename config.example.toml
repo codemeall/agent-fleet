@@ -110,6 +110,9 @@ review = "cross-heavy"
 # warn_at = 150000
 # dumb_at = 200000
 
+# Claude's heavy and review tiers and Codex's heavy, standard and review tiers follow the model your own CLI is
+# set to (~/.claude/settings.json, ~/.codex/config.toml, then Codex's own model list); fleet doctor shows what
+# each tier runs. A tier model set here is a pin and turns that off for the tier; follow = "cli" keeps it on.
 # Models are account-dependent examples: verify availability before assigning work.
 # [providers.codex.tiers.standard]
 # model = "gpt-6-sol"
@@ -128,9 +131,11 @@ review = "cross-heavy"
 # [providers.cursor]
 # enabled = true
 
-# Turn Claude's hooks off (reviewers then ask before every edit again, and wait falls back to STALLED):
+# Turn Claude's hooks off (reviewers then ask before every edit again, and wait falls back to STALLED), or leave
+# Claude workers unnamed (they are named "fleet <run>/<id>", which `claude agents` and /resume show):
 # [providers.claude]
 # hooks = ""
+# session_name = ""
 
 # Optional second account. Sign it in first (CLAUDE_CONFIG_DIR=~/.claude-co claude).
 # Other accounts: fleet account add <name> --from claude|codex --dir <path>

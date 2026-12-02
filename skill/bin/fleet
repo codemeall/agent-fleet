@@ -171,6 +171,7 @@ HANDDOWN_LINES = 40  # of a blocker's report summary; past it, the dependent is 
 LATER_DECISION_RE = re.compile(r"\((?:added )?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\)\s*$")  # Fleet stamps its own
 WAIT_SETTLE_S = 5  # after the first event, gather the others that land with it: one wake, one lead turn
 WAIT_MAX = 600  # Claude Code's longest foreground command timeout; other hosts may allow less
+CLI_MODEL_RE = re.compile(r"[A-Za-z0-9][\w.:/@\[\]=,+-]*")  # a model ID read from a CLI's own files (cli_model)
 MODEL_LINE_RE = re.compile(r"^\s*([A-Za-z0-9][^\s]*)(?:\t| +- )|^\s*([A-Za-z0-9][^\s/]*/\S+)\s*$")  # bare lines: provider/model
 
 
@@ -191,11 +192,13 @@ class MissingBinary(FleetError):
 REPLACE_KEYS = {"models_allow"}  # a user's list replaces the shipped one instead of merging into it
 ADAPTER_FIELDS = (  # every adapter field the providers.toml header documents, plus bin, max, plugins and env
     "enabled", "placeholder", "extends", "bin", "bin_aliases", "launch", "profiles", "session", "resume", "quit",
-    "login", "login_ok", "account_env", "env", "trust", "models", "model_config", "default_home", "model_note",
+    "login", "login_ok", "account_env", "env", "trust", "models", "model_config", "model_catalog", "default_home",
+    "model_note",
     "models_allow", "model_families", "family_prefixes", "efforts", "family", "plugins", "max", "tiers",
     "hooks", "signals", "headless", "review_transport", "headless_worker", "implementation_transport", "add_dir",
-    "prompt_marks")
-TIER_FIELDS = ("model", "effort", "family")
+    "session_name", "prompt_marks")
+TIER_FIELDS = ("model", "effort", "family", "follow")
+FOLLOW_MODES = ("", "cli")  # tiers.<tier>.follow: "cli" runs the model the CLI itself is set to (follow_cli_models)
 PROFILE_FIELDS = ("args", "level")
 
 
@@ -250,6 +253,17 @@ def warn_unknown_keys(path: Path, data: dict) -> None:
               "becomes an error in the next version", file=sys.stderr)
 
 
+def pin_tiers(user: dict) -> None:
+    """A tier model the owner's config names is a pin: it turns off the shipped tier's `follow`, unless the same
+    table sets one. Without this the merge would keep `follow = "cli"` and run the CLI's model over the pin."""
+    adapters = user.get("providers", {})
+    for adapter in adapters.values() if isinstance(adapters, dict) else ():
+        tiers = adapter.get("tiers", {}) if isinstance(adapter, dict) else {}
+        for tier in tiers.values() if isinstance(tiers, dict) else ():
+            if isinstance(tier, dict) and "model" in tier:
+                tier.setdefault("follow", "")
+
+
 def load_config(user_path: Path | None = None) -> dict:
     user_path = user_path or USER_CONFIG
     with open(SKILL_DIR / "providers.toml", "rb") as fh:
@@ -259,6 +273,7 @@ def load_config(user_path: Path | None = None) -> dict:
         with open(user_path, "rb") as fh:
             user = tomllib.load(fh)
         warn_unknown_keys(user_path, user)
+        pin_tiers(user)
         cfg = deep_merge(cfg, user)
     cfg["defaults"] = deep_merge(DEFAULTS, cfg.get("defaults", {}))
     cfg["providers"] = {name: resolve_extends(cfg["providers"], name) for name in cfg["providers"]}
@@ -366,6 +381,17 @@ def load_config(user_path: Path | None = None) -> dict:
         add_dir = adapter.get("add_dir", "")
         if not isinstance(add_dir, str) or add_dir and "{dir}" not in add_dir:
             raise FleetError(f'{name}.add_dir must be a launch fragment with a {{dir}} slot, like "--add-dir {{dir}}"')
+        label = adapter.get("session_name", "")
+        if not isinstance(label, str) or label and "{name}" not in label:
+            raise FleetError(f'{name}.session_name must be a launch fragment with a {{name}} slot, like '
+                             '"--name {name}", or "" to leave workers unnamed')
+        tiers = adapter.get("tiers", {})
+        if not isinstance(tiers, dict) or not all(isinstance(t, dict) for t in tiers.values()):
+            raise FleetError(f'{name}.tiers must be tables like heavy = {{ model = "…", effort = "high" }}')
+        for tier, t in tiers.items():
+            if t.get("follow", "") not in FOLLOW_MODES:
+                raise FleetError(f'{name}.tiers.{tier}.follow must be "cli" (run the model the CLI itself is set '
+                                 'to) or "" (run the tier\'s own model)')
         aliases = adapter.get("bin_aliases", [])
         if not (isinstance(aliases, list) and all(isinstance(b, str) for b in aliases)):
             raise FleetError(f"{name}.bin_aliases must be a list of executable names")
@@ -5273,7 +5299,8 @@ def launch_one(a, cfg) -> tuple[str, dict]:
         signals, notify = (notify_launch(d, a.id, token, codex_home(pcfg)) if notify_on(pcfg, profile)
                            else (None, None))
         trust = prepare_trust(cfg, a.provider, pcfg, repo, () if work == repo else (work,))
-        trust = " ".join(x for x in (trust, tree_launch_args(repo, state, cfg, a.provider, pcfg, profile, work)) if x)
+        trust = " ".join(x for x in (trust, tree_launch_args(repo, state, cfg, a.provider, pcfg, profile, work),
+                                     session_name_args(pcfg, profile, a.run, a.id)) if x)
         command = build_launch(pcfg, model, effort, line, session, a.resume or bool(warm), trust, profile,
                                hooks and hooks["settings"], notify)
         exit_file = d / "exits" / f"{a.id}.{token}.json"
@@ -11690,11 +11717,26 @@ def tree_launch_args(repo: Path, state: dict, cfg: dict, name: str, pcfg: dict, 
               "that folder, the worker waits until the owner answers in its pane (Claude Code trusts a worktree "
               "through its main checkout; see providers.md#folder-trust)", file=sys.stderr)
     fragment = pcfg.get("add_dir") or ""
-    if profile in HEADLESS_PROFILES and re.match(r"\{bin\}\s+[a-z][\w-]*(\s|$)", launch_template(pcfg, profile)):
-        fragment = ""
-    if not fragment:
+    if not fragment or runs_subcommand(pcfg, profile):
         return ""
     return fragment.format(dir=shlex.quote(str(run_dir(repo, state["run"]).resolve())))
+
+
+def runs_subcommand(pcfg: dict, profile: str) -> bool:
+    """True for a headless line that runs a subcommand (`codex exec`): a root flag placed after {bin} may not
+    reach it, so launch adds none there."""
+    return profile in HEADLESS_PROFILES and bool(
+        re.match(r"\{bin\}\s+[a-z][\w-]*(\s|$)", launch_template(pcfg, profile)))
+
+
+def session_name_args(pcfg: dict, profile: str, run: str, wid: str) -> str:
+    """The adapter's session_name fragment with this worker's name, `fleet <run>/<id>`, so the CLI's own session
+    views (`claude agents`, its /resume picker) say which ticket each session runs. Launch adds it after {bin},
+    like add_dir. Empty for an adapter without the field, which is how an owner turns it off."""
+    fragment = pcfg.get("session_name") or ""
+    if not fragment or runs_subcommand(pcfg, profile):
+        return ""
+    return fragment.format(name=shlex.quote(f"fleet {run}/{wid}"))
 
 
 def tree_unowned(repo: Path, state: dict, wid: str, now: dict | None = None) -> list[tuple[str, str, str]] | None:
@@ -12458,17 +12500,90 @@ def retirement_text(model: str, info: tuple[str | None, str | None]) -> str:
     return model + (f" retires {date}" if date else " is being retired") + (f", switch to {replacement}" if replacement else "")
 
 
-def configured_model(p: dict) -> str | None:
-    """The CLI's own default model from its config file, a hint when it cannot list models."""
-    if not p.get("model_config"):
+def account_file(p: dict, key: str) -> Path | None:
+    """A file the adapter names (model_config, model_catalog) inside its CLI's account directory: the adapter's
+    own account variable, else default_home."""
+    if not p.get(key):
         return None
     home = account_env(p)[0].get(p.get("account_env", "")) or p.get("default_home", "~")
-    try:
-        with open(Path(home).expanduser() / p["model_config"], "rb") as fh:
-            model = tomllib.load(fh).get("model")
-    except (OSError, tomllib.TOMLDecodeError):
+    return Path(home).expanduser() / p[key]
+
+
+def configured_model(p: dict) -> str | None:
+    """The model the CLI itself is set to: the `model` key of its config file (model_config; JSON for a .json
+    name, else TOML). Doctor shows it, and a tier with follow = "cli" runs it."""
+    path = account_file(p, "model_config")
+    if not path:
         return None
-    return model if isinstance(model, str) else None
+    try:
+        with open(path, "rb") as fh:
+            data = json.load(fh) if path.suffix == ".json" else tomllib.load(fh)
+    except (OSError, ValueError):  # unreadable or malformed: both decoders raise a ValueError
+        return None
+    model = data.get("model") if isinstance(data, dict) else None
+    return model if isinstance(model, str) and model else None
+
+
+def catalog_model(p: dict) -> str | None:
+    """The model the CLI's own cached catalog lists first (model_catalog, a JSON file shaped like the `models`
+    command's JSON), in its `priority` order. Hidden and retiring models are passed over."""
+    path = account_file(p, "model_catalog")
+    if not path:
+        return None
+    try:
+        with open(path, "rb") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    models = data.get("models") if isinstance(data, dict) else None
+    shown = [m for m in models if isinstance(m, dict) and isinstance(m.get("slug") or m.get("id"), str)
+             and m.get("visibility", "list") != "hide" and not m.get("upgrade")] if isinstance(models, list) else []
+    shown.sort(key=lambda m: m["priority"] if type(m.get("priority")) is int else math.inf)  # stable: file order
+    return (shown[0].get("slug") or shown[0].get("id")) if shown else None
+
+
+def cli_model(p: dict) -> tuple[str, str] | None:
+    """The model an adapter's CLI is set to on this machine and the file that says so: its config's model, else
+    the first model of its cached catalog. None when neither file names one, or the one named is not an ID Fleet
+    could pass as an argument: a config that names a model is never passed over for the catalog's."""
+    for key, read in (("model_config", configured_model), ("model_catalog", catalog_model)):
+        model = read(p)
+        if model:
+            return (model, p[key]) if CLI_MODEL_RE.fullmatch(model) else None
+    return None
+
+
+def follow_cli_models(cfg: dict) -> dict:
+    """Point every tier with follow = "cli" at the model its CLI is set to on this machine (cli_model), so a tier
+    keeps up with the owner's CLI without an edit. The tier's own model stays when the CLI's files name none.
+    Reads only small local files, and only for adapters that are turned on."""
+    for p in cfg.get("providers", {}).values():
+        tiers = p.get("tiers", {})
+        if not any(t.get("follow") == "cli" for t in tiers.values()) or not p.get("enabled", True) \
+                or p.get("placeholder"):
+            continue
+        found = cli_model(p)
+        if not found:
+            continue
+        p["tiers"] = {}  # new tables: an adapter that extends another shares its parent's until one changes
+        for name, t in tiers.items():
+            if t.get("follow") == "cli" and t.get("model") != found[0]:
+                # family described the tier's own model; prefixes name the followed one's
+                t = {k: v for k, v in t.items() if k != "family"} | {"model": found[0]}
+            p["tiers"][name] = t
+    return cfg
+
+
+def followed_note(p: dict) -> str:
+    """Which tiers run the CLI's own model, for doctor: "tiers heavy, review follow the CLI's model (fable, from
+    its settings.json)". Empty when no tier follows, or the CLI's files name no model and the tiers keep their own."""
+    found = cli_model(p)
+    names = [name for name, t in p.get("tiers", {}).items()
+             if found and t.get("follow") == "cli" and t.get("model") == found[0]]
+    if not names:
+        return ""
+    return (f"tier{'s' if len(names) > 1 else ''} {', '.join(names)} follow{'' if len(names) > 1 else 's'} the CLI's "
+            f"model ({found[0]}, from its {found[1]})")
 
 
 def usable_models(p: dict) -> tuple[dict[str, set[str] | None] | None, list[str]]:
@@ -12493,10 +12608,11 @@ def model_problems(p: dict) -> tuple[list[str], str]:
         offered, stale = usable_models(p)
     except (FleetError, subprocess.TimeoutExpired) as e:
         return [], f"model list failed: {e}"
+    follows = followed_note(p)
     if offered is None:
         hint = configured_model(p)
         note = p.get("model_note") or "models unverified"
-        return [], note + (f"; CLI default is {hint}" if hint else "")
+        return [], note + (f"; {follows}" if follows else f"; CLI default is {hint}" if hint else "")
     live = p.get("models") is not None
     missing = []
     for t, v in p.get("tiers", {}).items():
@@ -12515,7 +12631,7 @@ def model_problems(p: dict) -> tuple[list[str], str]:
     used = dict.fromkeys(v["model"] for v in p.get("tiers", {}).values() if v.get("model") in retiring)
     if used:
         note += "; RETIRING: " + "; ".join(retirement_text(m, retiring[m]) for m in used)
-    return missing, note
+    return missing, note + (f"; {follows}" if follows else "")
 
 
 def cmd_models(a, cfg):
@@ -15832,7 +15948,7 @@ def main(argv: list[str] | None = None) -> int:
             raise FleetError("stall must be 0 (off) or a number of seconds")
         if hasattr(a, "interval") and not 0 < a.interval <= 60:
             raise FleetError("interval must be between 0 and 60 seconds")
-        cfg = load_config()
+        cfg = follow_cli_models(load_config())
         try:
             with mutation_lock(a):
                 code = a.fn(a, cfg) or 0

@@ -541,6 +541,18 @@ class Runtime(RuntimeCase):
                 self.assertIn("01: provider is required", self.call("plan", "demo", "--file", plan, expected=1))
         self.assertEqual(self.state()["tickets"], {})
 
+    def test_launch_names_the_workers_session_for_an_adapter_with_session_name(self):
+        """So the CLI's own session view (`claude agents`) says which ticket each session runs."""
+        self.cfg["defaults"]["max_parallel"] = 2
+        self.cfg["providers"]["writer"]["max"] = 2
+        self.setup_run(tickets=[{"id": "01", "files": ["owned.txt"]}, {"id": "02", "files": ["next.txt"]}])
+        self.launch("01")
+        self.assertNotIn("--name", self.state()["workers"]["01"]["command"])
+        self.cfg["providers"]["writer"]["session_name"] = "--name {name}"
+        self.launch("02")
+        argv = shlex.split(self.state()["workers"]["02"]["command"])
+        self.assertEqual(argv[:3], ["unused-test-agent", "--name", "fleet demo/02"])
+
     def test_plan_applies_each_kinds_file_and_review_rules(self):
         self.call("init", "demo", "--workspace", "workspace:1", "--review", "cross-all")
         for entry, message in (({"kind": "investigate", "files": ["owned.txt"]}, "owns no files"),

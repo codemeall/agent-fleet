@@ -10,8 +10,12 @@
 #   screen, send, grant, approve and the gate loop type nothing: its Enter would answer the prompt for the owner.
 # login: a cheap command that needs no model call; ready when its output contains login_ok.
 # models: lists the account's model IDs (a JSON catalog, or `id<TAB>name` / `id - name` lines);
-#   doctor checks every tier model, and effort where the catalog lists efforts, against it. model_config + default_home: where a CLI that cannot list
-#   models keeps its default model, shown as a hint. model_note: shown instead when neither applies.
+#   doctor checks every tier model, and effort where the catalog lists efforts, against it.
+# model_config + default_home: the CLI's own config file in its account directory (default_home, or the account
+#   variable's directory); its `model` key is the model the CLI itself is set to. JSON for a .json name, else TOML.
+# model_catalog: the CLI's cached model catalog in the same directory (JSON, shaped like the `models` JSON). Its
+#   first listed model (by `priority`, hidden and retiring ones passed over) is used when the config names none.
+# model_note: shown by doctor for a CLI that cannot list models.
 # models_allow: the models the lead may choose, as a list or a table of model ID = family.
 #   With a live `models` list it narrows that list; without one it is the list. Plans and
 #   review launches outside it are refused. Tier models always count as allowed.
@@ -21,6 +25,12 @@
 # efforts: effort levels the CLI accepts, for a CLI that cannot report them per model.
 #   Tier efforts, plans and review launches outside it are refused.
 # tiers: model + effort per ticket weight (see references/routing.md).
+#   follow = "cli" on a tier runs the model the CLI itself is set to on this machine, read from model_config and
+#   then model_catalog, so the tier keeps up with the owner's CLI without an edit. `model` is what the tier runs
+#   when neither file names one, or the config names something that is not a model ID. Only those two user-level
+#   files are read: not a project's own settings, a managed policy or an environment variable.
+#   A tier model set in the owner's config is a pin and turns the shipped follow off (write follow = "cli" beside
+#   it to keep following). Doctor names the tiers that follow and the file they read.
 # family: model family, used to pick a reviewer from a different family.
 # account_env: the CLI's account-directory variable. Fleet clears it unless `env` sets it,
 #   so an adapter never borrows the account the lead happens to run under.
@@ -38,6 +48,9 @@
 #   claude-config sets the project's hasTrustDialogAccepted in the account's .claude.json, codex-flag passes the
 #   trust as a session-only -c override, agy-settings adds the repo to agy's trustedWorkspaces.
 #   In a worktree run (fleet init --isolation worktree) it marks the checkout and the worker's own tree.
+# session_name: a launch fragment with a {name} slot that names the worker's session `fleet <run>/<id>`, so the
+#   CLI's own session views (`claude agents`, the /resume picker) say which ticket each session runs. Launch adds it
+#   after {bin}. "" leaves workers unnamed.
 # add_dir: a launch fragment with a {dir} slot that lets a worker in its own worktree reach the run's folder
 #   (.fleet/runs/<run>/: its prompt, inbox, report and ticket copy). Launch adds it after {bin}, only in a worktree
 #   run. Without it, a CLI that keeps to its working directory asks before those reads and writes.
@@ -117,7 +130,13 @@ account_env = "CLAUDE_CONFIG_DIR"
 trust = "claude-config"
 # `claude --help` 2.1.318: --add-dir <directories...> takes several values, so the = form keeps it to one.
 add_dir = "--add-dir={dir}"
+# `claude --help` 2.1.333: -n, --name <name> sets the session's display name. `claude agents` lists Fleet's
+# workers beside the owner's own sessions, and the name is what tells them apart there.
+session_name = "--name {name}"
 model_note = "aliases follow the current model"
+# settings.json's `model` is what /model saved: an alias or a full ID, either of which --model takes.
+model_config = "settings.json"
+default_home = "~/.claude"
 # The CLI cannot list models, so this is the list. Aliases (from `claude --help`) follow the newest model;
 # full IDs pin one. Only a launch proves the account offers a model.
 models_allow = ["opus", "sonnet", "fable", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-haiku-5-5"]
@@ -125,10 +144,12 @@ efforts = ["low", "medium", "high", "xhigh", "max"]    # from `claude --help`; p
 family = "anthropic"
 plugins = true
 max = 2
-tiers.heavy = { model = "opus", effort = "high" }
+# heavy and review follow the model the owner's own Claude Code is set to, and run opus when settings.json names
+# none. standard and light stay on the sonnet alias, which Claude Code itself points at the newest Sonnet.
+tiers.heavy = { model = "opus", effort = "high", follow = "cli" }
 tiers.standard = { model = "sonnet", effort = "high" }
 tiers.light = { model = "sonnet", effort = "medium" }
-tiers.review = { model = "opus", effort = "high" }
+tiers.review = { model = "opus", effort = "high", follow = "cli" }
 
 # Example second subscription. Sign it in (CLAUDE_CONFIG_DIR=~/.claude-co claude), then enable it.
 [providers.claude-co]
@@ -177,14 +198,19 @@ trust = "codex-flag"
 add_dir = "--add-dir {dir}"
 models = "codex debug models"
 model_config = "config.toml"
+# Codex 0.172.0 keeps the catalog `codex debug models` prints in $CODEX_HOME/models_cache.json, in picker order.
+model_catalog = "models_cache.json"
 default_home = "~/.codex"
 family = "openai"
 plugins = false
 max = 2
-tiers.heavy = { model = "gpt-6.2-sol", effort = "high" }
-tiers.standard = { model = "gpt-6.2-sol", effort = "medium" }
+# heavy, standard and review follow the owner's own Codex: config.toml's model, else the first model of its cached
+# catalog (the newest go-to model), else the ID below. light stays pinned to the small model; doctor says when
+# the account stops offering it.
+tiers.heavy = { model = "gpt-6.2-sol", effort = "high", follow = "cli" }
+tiers.standard = { model = "gpt-6.2-sol", effort = "medium", follow = "cli" }
 tiers.light = { model = "gpt-6-luna", effort = "medium" }
-tiers.review = { model = "gpt-6.2-sol", effort = "high" }
+tiers.review = { model = "gpt-6.2-sol", effort = "high", follow = "cli" }
 
 [providers.cursor]
 # Parked until launch is reliable on Claude and Codex (#83): `fleet provider enable cursor`, then `fleet doctor cursor`.

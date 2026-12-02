@@ -46,7 +46,8 @@ A worker stops at its CLI's folder-trust screen until someone answers it. Open `
   - **[tmux](https://github.com/tmux/tmux)** 3.0+ (macOS or Linux, including SSH sessions and containers), the default: headless workers you open with `fleet agents`, or
   - **[cmux](https://github.com/manaflow-ai/cmux)** (macOS) running with a reachable socket, optional, for workers in visible panes beside the lead (`backend=cmux`)
 - At least one installed, authenticated worker CLI: `claude` or `codex` (`cursor-agent`, `agy` and `opencode` adapters ship disabled; `fleet provider enable <name>` turns one on). The default review mode has a second model family review each heavy ticket, so it needs both; with one CLI, ask for `review=off` and give the lead your reason
-- If `fleet doctor` says a tier model is `NOT OFFERED`, your account lists other models than the shipped tiers name: `fleet models <provider>` shows them, and one tier line in your config picks another ([providers](skill/references/providers.md#keeping-models-current))
+- Workers run the models your own CLIs are set to: Claude's heavy and review tiers read `~/.claude/settings.json`, and Codex's heavy, standard and review tiers read `~/.codex/config.toml`, then Codex's own model list. `fleet doctor` shows what each tier runs, and a tier `model` in your config pins one ([providers](skill/references/providers.md#keeping-models-current))
+- If `fleet doctor` says a tier model is `NOT OFFERED`, your account does not list that model: `fleet models <provider>` shows what it does, and one tier line in your config picks another
 - **Node.js 18+** for the installer (not needed at runtime)
 
 The lead host must be allowed to use the local shell, the repository and cmux or tmux. Installing the skill does not grant those permissions; see [host setup](skill/references/harnesses.md).
@@ -457,7 +458,7 @@ A headless worker's window stays open after it exits, so the lead (and you) can 
 
 #### Where you see your workers
 
-Each host's own agent view covers only that host's CLI. Claude Code's `claude agents` lists every Claude Code session running on the computer, so a Fleet worker on Claude appears there as one more interactive session, named after the folder, not the ticket (checked on 2.1.333 with a session in a detached tmux window). Codex's `codex agents` lists saved Codex threads; whether it shows a running Fleet worker as live was not checked (0.172.0). Antigravity's Agent Manager lists what it started itself. None shows another provider's workers, the ticket, or what Fleet knows (handed back, blocked, in review), and none offers a public way to add them. So Fleet shows its workers beside them, wherever you talk to the lead, and you need no step of your own: when a run starts, the lead relays a `WATCH` line that says where they are. The views show every active Fleet session on your computer, not only the current checkout's.
+Each host's own agent view covers only that host's CLI. Claude Code's `claude agents` lists every Claude Code session running on the computer, so a Fleet worker on Claude appears there as one more interactive session. Fleet names it `fleet <run>/<id>`, so you can tell it from your own sessions (checked on 2.1.333 with a session in a detached tmux window). Codex's `codex agents` lists saved Codex threads; whether it shows a running Fleet worker as live was not checked (0.172.0). Antigravity's Agent Manager lists what it started itself. None shows another provider's workers or what Fleet knows (handed back, blocked, in review), and none offers a public way to add them. So Fleet shows its workers beside them, wherever you talk to the lead, and you need no step of your own: when a run starts, the lead relays a `WATCH` line that says where they are. The views show every active Fleet session on your computer, not only the current checkout's.
 
 | You lead from | You see the workers in |
 | --- | --- |
@@ -591,7 +592,7 @@ Window sizes differ by host and setting: Claude Code runs Opus 5.5 with a 1M win
 | Cloud-only session | Needs an explicit connection to a machine that can run the workers |
 | Other providers or accounts | Configure and test an adapter yourself |
 
-The lead host, worker CLI, provider account and model family are independent choices. For example, a Claude lead can run Codex workers, and Cursor can serve several model families. The bundled model IDs are examples that depend on your account, so check which IDs and effort levels you can actually use before assigning work.
+The lead host, worker CLI, provider account and model family are independent choices. For example, a Claude lead can run Codex workers, and Cursor can serve several model families. The bundled model IDs are examples that depend on your account, and the Claude and Codex tiers that follow your CLI run its model instead, so check with `fleet doctor` which IDs and effort levels you can actually use before assigning work.
 
 [providers.toml](skill/providers.toml) holds launch templates, login checks, shutdown keys and tiers. Claude Code, Codex and Cursor ship on. The `claude-co` example, Antigravity and OpenCode ship off. The `grok` and `muse` placeholders ship off and can't be turned on until someone fills in and tests their adapter.
 

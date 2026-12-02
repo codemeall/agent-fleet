@@ -113,8 +113,8 @@ class ProviderConfig(unittest.TestCase):
         self.assertEqual(cfg["defaults"]["max_parallel"], 3)
         self.assertEqual(cfg["defaults"]["routing"], "auto")
         self.assertFalse(cfg["providers"]["agy"]["enabled"])
-        self.assertEqual(cfg["providers"]["codex"]["tiers"]["standard"],
-                         {"model": "gpt-6-luna", "effort": "medium"})
+        self.assertEqual(cfg["providers"]["codex"]["tiers"]["standard"],   # a model set here is a pin: follow is off
+                         {"model": "gpt-6-luna", "effort": "medium", "follow": ""})
         self.assertEqual(cfg["providers"]["codex"]["bin"], "codex")
 
     def test_scope_ignore_defaults_and_must_be_relative_paths(self):

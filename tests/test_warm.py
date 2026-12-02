@@ -580,7 +580,8 @@ class WarmAdapterSmoke(FleetCase):
         first, warm = self.calls(name)
         self.assertEqual((first["ticket"], first["warm_after"]), ("01", None))
         self.assertEqual((warm["ticket"], warm["warm_after"], warm["resume"]), ("02", "01", False))
-        self.assertEqual(warm["argv"][:2], ["--resume", session])
+        self.assertEqual(warm["argv"][:4], ["--name", "fleet smoke/02",   # the session takes the new ticket's name
+                                            "--resume", session])
         self.assertEqual(warm["argv"][-1], fleet.warm_prompt_line(self.run_path("prompts", "02.md"), "02", "01",
                                                                   self.run_path("reports", "02.md"),
                                                                   self.run_path("inbox", "02.md")))
