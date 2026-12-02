@@ -1499,15 +1499,17 @@ class Tmux:
         return window
 
     def gone(self, w: dict) -> bool:
-        """True only on positive evidence that the worker's window no longer exists: its server answers without
-        listing it, or no server runs on the socket at all. A timeout or any other error is not proof."""
+        """True only on positive evidence that the worker's window no longer runs anything: its server answers
+        without listing it, lists it with every pane dead (remain-on-exit keeps the window of a killed runner), or
+        no server runs on the socket at all. A timeout or any other error is not proof."""
         pid, _, window = (w.get("surface_id") or "").partition("/")
         if not window:
             return False
-        res = subprocess.run([*self.base(self.socket), "list-windows", "-a", "-F", "#{pid} #{window_id}"],
+        res = subprocess.run([*self.base(self.socket), "list-panes", "-a", "-F", "#{pid} #{window_id} #{pane_dead}"],
                              capture_output=True, text=True, timeout=30)
         if res.returncode == 0:
-            return f"{pid} {window}" not in res.stdout.splitlines()
+            panes = [x.split() for x in res.stdout.splitlines()]
+            return all(x[2:] == ["1"] for x in panes if x[:2] == [pid, window])  # no pane listed, or all dead
         return bool(re.search(r"no server running|error connecting to .*\(No such file or directory\)", res.stderr))
 
     def read(self, w: dict, lines: int) -> str:
@@ -4165,6 +4167,9 @@ def validate_ticket(repo: Path, d: Path, state: dict, cfg: dict, pool: dict | No
             raise FleetError(f"{i}: with fanout, the ticket's provider is its first entry's ({first['provider']}); "
                              "drop provider, or list that provider first")
         t.update(model=first["model"], effort=first["effort"], family=first["family"])
+    if not isinstance(t.get("provider"), str) or not t["provider"]:
+        raise FleetError(f"{i}: provider is required: name the adapter that runs this ticket, such as "
+                         "\"provider\": \"claude\" (fleet doctor lists the ones that pass)")
     try:
         pcfg = usable_provider(cfg, t["provider"])
     except FleetError as e:

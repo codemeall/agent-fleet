@@ -1,9 +1,11 @@
 """The one-active-run refusal names the blocking run and the commands that clear it. It does not rewrite the run."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -194,12 +196,37 @@ class TerminalGone(unittest.TestCase):
 
     def test_tmux(self):
         self.assertFalse(self.tmux_gone(stdout="123 @4\n"))
-        self.assertTrue(self.tmux_gone(stdout="123 @5\n999 @4\n"))  # a restarted server's @4 is not this one
+        self.assertFalse(self.tmux_gone(stdout="123 @4 0\n"))
+        self.assertTrue(self.tmux_gone(stdout="123 @4 1\n"))  # remain-on-exit kept a dead pane's window
+        self.assertFalse(self.tmux_gone(stdout="123 @4 1\n123 @4 0\n"))  # another pane of it still runs
+        self.assertTrue(self.tmux_gone(stdout="123 @5 0\n999 @4 0\n"))  # a restarted server's @4 is not this one
         self.assertTrue(self.tmux_gone(1, stderr="no server running on /tmp/tmux-0/t\n"))
         self.assertTrue(self.tmux_gone(1, stderr="error connecting to /tmp/tmux-0/t (No such file or directory)\n"))
         self.assertFalse(self.tmux_gone(1, stderr="error connecting to /tmp/tmux-0/t (Permission denied)\n"))
         self.assertFalse(self.tmux_gone(1, stderr="lost server\n"))
         self.assertFalse(fleet.Tmux({"workspace": "s"}).gone({"id": "01", "surface": "unknown"}))
+
+    @unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
+    def test_a_killed_runner_leaves_a_dead_pane_that_counts_as_gone(self):
+        """Launch sets remain-on-exit, so the window of a runner killed outright stays listed. Before, gone() was
+        False for it and the worker's exit was never recorded on the default backend."""
+        socket = f"fleet-gone-{os.getpid()}"
+        tmux = ["tmux", "-L", socket]
+        self.addCleanup(subprocess.run, [*tmux, "kill-server"], capture_output=True)
+        out = subprocess.run([*tmux, "new-session", "-d", "-s", "s", "-P", "-F", "#{pid} #{window_id} #{pane_pid}",
+                              "sleep 300"], capture_output=True, text=True, check=True).stdout.split()
+        server, window, pane_pid = out
+        subprocess.run([*tmux, "set-option", "-w", "-t", window, "remain-on-exit", "on"], check=True)
+        term, w = fleet.Tmux({"workspace": "s", "tmux_socket": socket}), {"id": "01", "surface_id": f"{server}/{window}"}
+        self.assertFalse(term.gone(w))
+        os.kill(int(pane_pid), 9)
+        for _ in range(50):
+            if term.gone(w):
+                break
+            time.sleep(0.1)
+        self.assertTrue(term.gone(w))
+        self.assertIn(window, subprocess.run([*tmux, "list-windows", "-a", "-F", "#{window_id}"],
+                                             capture_output=True, text=True).stdout)  # still listed, pane dead
 
     def test_tmux_timeout_is_no_proof(self):
         with patch.object(fleet.subprocess, "run", side_effect=subprocess.TimeoutExpired("tmux", 30)):

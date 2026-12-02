@@ -128,7 +128,7 @@ class SmokePlanOnly(SmokeCase):
         out = self.fleet("smoke")
         self.assertIn("fleet smoke would run 2 providers on your real CLIs and accounts", out)
         self.assertRegex(out, r"claude +2 sessions: writer opus@high \(heavy, family anthropic\), reviewed by codex")
-        self.assertRegex(out, r"codex +2 sessions: writer gpt-6.1-sol@high \(heavy, family openai\), reviewed by claude")
+        self.assertRegex(out, r"codex +2 sessions: writer gpt-6.2-sol@high \(heavy, family openai\), reviewed by claude")
         self.assertNotIn("claude-co", out.split("To run it")[0])  # one account per CLI unless named
         self.assertIn("fleet smoke --providers claude,codex --yes-paid --timeout 300", out)
         self.assertEqual(list(self.tmp.iterdir()), [])

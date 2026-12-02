@@ -11,9 +11,9 @@ What each shipped adapter was last checked against, from the changelog and the r
 | Adapter | CLI (`bin`) | Version | Checked | How |
 | --- | --- | --- | --- | --- |
 | `claude`, `claude-co` | Claude Code (`claude`) | 2.1.318 (2.1.284 earlier); 2.1.326 for the quit sequence and the permission prompt | 2026-11-04 (2026-09-30; 2026-11-17) | Flags read from `--help` only; on 2.1.326, `/exit` was live-checked in tmux at an idle prompt and at a Bash permission prompt, with and without `escape` first |
-| `codex` | Codex CLI (`codex`) | 0.156.1; tier models from 0.159's catalog; 0.167.0 for the quit sequence and the rate-limit menu | 2026-09-30 (2026-11-17) | Flags read from `--help` only; on 0.167.0, `/quit` was live-checked in tmux after a turn, with and without `notice.hide_rate_limit_model_nudge`, and at an approval prompt, with and without `escape` first |
+| `codex` | Codex CLI (`codex`) | 0.156.1; tier models from 0.172.0's catalog (2026-12-01); 0.167.0 for the quit sequence and the rate-limit menu | 2026-09-30 (2026-11-17) | Flags read from `--help` only; on 0.167.0, `/quit` was live-checked in tmux after a turn, with and without `notice.hide_rate_limit_model_nudge`, and at an approval prompt, with and without `escape` first |
 | `cursor` | Cursor Agent (`cursor-agent`) | 2026.09.28-64d2043 | 2026-09-30 | Flags read from `--help` only |
-| `agy` | Antigravity (`agy`) | 1.3.0 live; models and efforts listed on 1.3.1 and 1.4.8 | 2026-10-06 (listing 2026-10-27) | Live-checked on 1.3.0; 1.4.8 only listed, not launched |
+| `agy` | Antigravity (`agy`) | 1.3.0 live; models and efforts listed on 1.3.1, 1.4.8 and 1.5.21 | 2026-10-06 (listing 2026-12-01) | Live-checked on 1.3.0; later versions only listed, not launched |
 | `opencode` | OpenCode (`opencode`) | 1.18.34 | 2026-10-06 | Live-checked |
 
 `tests/test_adapters_smoke.py` runs every shipped adapter through `fleet launch`, `wait` and `stop` in headless tmux against a fake executable named after its `bin`, which accepts only the exact command line the adapter builds (model, effort, session and resume fragments, Codex's `-c` overrides, Cursor's `--trust`, OpenCode's `--prompt`) and quits only on the adapter's own quit sequence. Those tests use fakes: they prove the launch line's shape and the quit sequence, not that a CLI version accepts them, that the account is signed in or that a model is offered. Re-check a CLI live after it changes its flags, and update this table.
@@ -190,7 +190,7 @@ Tier models are pinned on purpose: plans record the exact model and cross-family
 
 | Provider | Shipped `models_allow` |
 | --- | --- |
-| Claude | Aliases `opus`, `sonnet`, `fable` and full IDs `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-1`, `claude-haiku-5-5` (the CLI cannot list models, so only a launch proves your plan offers one) |
+| Claude | Aliases `opus`, `sonnet`, `fable` and full IDs `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`, `claude-fable-5-1`, `claude-haiku-5-5` (the CLI cannot list models, so only a launch proves your plan offers one) |
 | Cursor, OpenCode | None: every model the account lists, with families from `family_prefixes` |
 | Codex, Antigravity | None: the live list is used as is |
 
@@ -357,11 +357,11 @@ Cursor has no [turn signals](#turn-signals): its hooks were not checked against 
 
 ## Antigravity
 
-`agy` ships disabled. To use it, install and sign in to `agy`, run `fleet provider enable agy`, then `fleet doctor agy`. It was checked live with agy 1.3.0: launch with an interactive first prompt (`-i`), follow-up input, `/exit` back to the shell, `doctor` and `fleet models agy`. `/exit` is the verified quit sequence. Its models and efforts were refreshed from `agy models` and `agy --help` on 1.3.1 and 1.4.8: neither offers Gemini Pro, so every tier uses Gemini 3.8 Flash (heavy and review at `gemini-3.8-flash-high`).
+`agy` ships disabled. To use it, install and sign in to `agy`, run `fleet provider enable agy`, then `fleet doctor agy`. It was checked live with agy 1.3.0: launch with an interactive first prompt (`-i`), follow-up input, `/exit` back to the shell, `doctor` and `fleet models agy`. `/exit` is the verified quit sequence. Its models were refreshed from `agy models` on 1.5.21 (2026-12-01), which lists only Gemini 4 Hydrogen at four thinking levels: heavy, standard and review use `gemini-4-hydrogen-high`, light uses `gemini-4-hydrogen-medium`. The Gemini 3.8 Flash IDs shipped before are no longer offered, and doctor failed on them. Nothing was launched on 1.5.21.
 
 - It runs in `accept-edits` mode: file edits are approved automatically, shell commands still ask. A worker's checks (even `git status`) wait at a prompt until someone answers it in the pane, so watch `fleet peek` after launch.
 - On first use in a folder it asks whether to trust it. With `auto_trust` on, launch adds the repo to its trusted workspaces first ([Folder trust](#folder-trust)); otherwise the owner answers, once per checkout.
-- The model ID names a thinking level (`gemini-3.8-flash-medium`) and `--effort` sets reasoning effort; tiers set both.
+- The model ID names a thinking level (`gemini-4-hydrogen-medium`) and `--effort` sets reasoning effort; tiers set both.
 - Its account also offers Claude and GPT-OSS models. `family_prefixes` labels them by name (`gemini-` as Google, `claude-` as Anthropic, `gpt-oss-` as OpenAI), so an Antigravity Claude model cannot review a Claude writer, and a model agy adds later under those names needs no config edit.
 - It cannot name a session at launch (only resume one with `--conversation`), so `fleet launch --resume` does not apply.
 

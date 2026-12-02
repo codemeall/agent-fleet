@@ -42,7 +42,7 @@ class ConfigKeys(unittest.TestCase):
         self.assertIn(f'warning: {self.dir / "config.toml"} [providers.codex.tiers.standard]: '
                       f'unknown key "modle" (did you mean "model"?)', err)
         self.assertIn(NEXT_VERSION, err)
-        self.assertEqual(cfg["providers"]["codex"]["tiers"]["standard"]["model"], "gpt-6.1-sol")  # still loads
+        self.assertEqual(cfg["providers"]["codex"]["tiers"]["standard"]["model"], "gpt-6.2-sol")  # still loads
 
     def test_every_section_is_checked(self):
         for text, where, key, close in (

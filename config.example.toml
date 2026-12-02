@@ -91,6 +91,7 @@ review = "cross-heavy"
 # Gate and accept checks see only PATH, HOME, locale, proxy, CA certificate and toolchain variables from your
 # environment variables, never your tokens (files under HOME stay readable: checks are not sandboxed). Name any
 # other variable a check needs here, never a secret: DOCKER_HOST, JAVA_TOOL_OPTIONS, a direnv variable.
+# The proxy variables are passed as they are: a proxy URL that holds user:password@ reaches every check.
 # check_env = ["DATABASE_URL_TEST"]
 # Where you see the workers once a run starts: "auto" (the default) has init print a WATCH line the lead relays,
 # with Claude Code's status line when your lead runs in it with Fleet's line set, else the background dashboard,

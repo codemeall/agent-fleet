@@ -120,7 +120,7 @@ add_dir = "--add-dir={dir}"
 model_note = "aliases follow the current model"
 # The CLI cannot list models, so this is the list. Aliases (from `claude --help`) follow the newest model;
 # full IDs pin one. Only a launch proves the account offers a model.
-models_allow = ["opus", "sonnet", "fable", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-haiku-5-5"]
+models_allow = ["opus", "sonnet", "fable", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-haiku-5-5"]
 efforts = ["low", "medium", "high", "xhigh", "max"]    # from `claude --help`; per-model support is checked only at launch
 family = "anthropic"
 plugins = true
@@ -181,10 +181,10 @@ default_home = "~/.codex"
 family = "openai"
 plugins = false
 max = 2
-tiers.heavy = { model = "gpt-6.1-sol", effort = "high" }
-tiers.standard = { model = "gpt-6.1-sol", effort = "medium" }
+tiers.heavy = { model = "gpt-6.2-sol", effort = "high" }
+tiers.standard = { model = "gpt-6.2-sol", effort = "medium" }
 tiers.light = { model = "gpt-6-luna", effort = "medium" }
-tiers.review = { model = "gpt-6.1-sol", effort = "high" }
+tiers.review = { model = "gpt-6.2-sol", effort = "high" }
 
 [providers.cursor]
 # Parked until launch is reliable on Claude and Codex (#83): `fleet provider enable cursor`, then `fleet doctor cursor`.
@@ -245,11 +245,11 @@ family = "mixed"
 family_prefixes = { "gemini-" = "google", "claude-" = "anthropic", "gpt-oss-" = "openai" }
 plugins = false
 max = 1
-# agy 1.3.1 and later offer no Gemini Pro, so heavy and review use Flash at its highest thinking level.
-tiers.heavy = { model = "gemini-3.8-flash-high", effort = "high", family = "google" }
-tiers.standard = { model = "gemini-3.8-flash-high", effort = "high", family = "google" }
-tiers.light = { model = "gemini-3.8-flash-medium", effort = "medium", family = "google" }
-tiers.review = { model = "gemini-3.8-flash-high", effort = "high", family = "google" }
+# agy 1.5.21 lists only Gemini 4 Hydrogen (low, medium, high, xhigh); the Gemini 3.8 Flash IDs are gone.
+tiers.heavy = { model = "gemini-4-hydrogen-high", effort = "high", family = "google" }
+tiers.standard = { model = "gemini-4-hydrogen-high", effort = "high", family = "google" }
+tiers.light = { model = "gemini-4-hydrogen-medium", effort = "medium", family = "google" }
+tiers.review = { model = "gemini-4-hydrogen-high", effort = "high", family = "google" }
 
 # OpenCode: checked live with opencode 1.18.34 (launch, follow-up, /exit). Disabled until the owner turns it on.
 # Model IDs are provider/model; the shipped tiers assume OpenRouter (`opencode auth login`).

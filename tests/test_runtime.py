@@ -532,6 +532,15 @@ class Runtime(RuntimeCase):
         self.assertEqual(self.state()["tickets"], {})
         self.assertFalse((self.repo / ".fleet/runs/demo/tasks").exists())
 
+    def test_plan_names_a_ticket_without_a_provider(self):
+        """Before, a ticket with no provider printed only `fleet: 'provider'`."""
+        self.call("init", "demo", "--workspace", "workspace:1")
+        for provider in ({}, {"provider": ""}, {"provider": 3}):
+            with self.subTest(provider=provider):
+                plan = self.plan_file([dict(provider, id="01", task="Fix.", files=["owned.txt"])])
+                self.assertIn("01: provider is required", self.call("plan", "demo", "--file", plan, expected=1))
+        self.assertEqual(self.state()["tickets"], {})
+
     def test_plan_applies_each_kinds_file_and_review_rules(self):
         self.call("init", "demo", "--workspace", "workspace:1", "--review", "cross-all")
         for entry, message in (({"kind": "investigate", "files": ["owned.txt"]}, "owns no files"),
