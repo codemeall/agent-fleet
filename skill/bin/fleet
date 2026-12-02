@@ -1041,6 +1041,8 @@ def prepare_trust(cfg: dict, name: str, pcfg: dict, repo: Path, also: tuple[Path
     paths = [str(repo.resolve()), *(str(Path(p).resolve()) for p in also)]
     if method == "codex-flag":
         return codex_trust_args(*paths)
+    if method in MAIN_ROOT_TRUST:  # a linked worktree's trust is read from its main checkout: mark that too
+        paths += [m for m in dict.fromkeys(main_checkout(p) for p in paths) if m and m not in paths]
     try:
         for path in paths:
             TRUST_METHODS[method](pcfg, path)
@@ -1090,6 +1092,21 @@ def read_trust(pcfg: dict, path: str) -> tuple[bool, str | None]:
     return False, None
 
 
+def main_checkout(path: str) -> str | None:
+    """The main checkout a linked git worktree belongs to (`git worktree add`), or None when `path` is not a
+    linked worktree of a checkout: a main checkout itself, a submodule, a bare repository's tree, or no repository."""
+    try:
+        res = subprocess.run(["git", "-C", path, "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                             timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    common = (Path(path) / res.stdout.strip()).resolve()  # relative in a main checkout, absolute in a linked tree
+    if res.returncode != 0 or not res.stdout.strip() or common.name != ".git":
+        return None
+    root = str(common.parent)
+    return root if root != str(Path(path).resolve()) else None
+
+
 def trust_targets(_cfg: dict, repo: Path | None) -> list[tuple[str, str | None]]:
     """The checkout, when this command is inside one. A worker tree is not a doctor failure: with auto_trust
     off, a worktree run prints a note instead."""
@@ -1109,6 +1126,10 @@ def untrusted_labels(cfg: dict, pcfg: dict, repo: Path | None) -> list[str]:
         if path is None:
             continue
         trusted, why = read_trust(pcfg, path)
+        if not trusted and pcfg.get("trust") in MAIN_ROOT_TRUST and (main := main_checkout(path)):
+            # This CLI reads a linked worktree's trust from its main checkout, so that is the one to check and name.
+            trusted, why = read_trust(pcfg, main)
+            label, path = "main checkout", f"{main} (this checkout is a git worktree of it)"
         if not trusted:
             missing.append(f"{label} {path}" + (f" ({why})" if why else ""))
     return missing
@@ -4931,6 +4952,12 @@ def warm_prompt_line(prompt_path: Path, ticket_id: str, after: str, report: Path
             f"report to {report}.")
 
 
+# A headless worker is one non-interactive call: its line has no {session} slot, so nothing would be resumed and
+# the ticket would start cold on a prompt written for a warm one.
+WARM_HEADLESS = ("{name}'s implementation workers run headless (implementation_transport), and a one-shot run "
+                 "cannot continue a session")
+
+
 def warm_route_text(name: str, model: str, effort: str | None) -> str:
     return f"{name}:{model}" + (f"@{effort}" if effort else "")
 
@@ -4975,6 +5002,8 @@ def warm_route(state: dict, cfg: dict, i: str, after: str, name: str, model: str
     if not resumable(pcfg):
         raise FleetError(f"{why}: {name}'s adapter cannot resume a session (it needs a {{session}} slot and "
                          "session/resume fields); launch without --after")
+    if implementation_transport(cfg, pcfg) == HEADLESS:
+        raise FleetError(f"{why}: {WARM_HEADLESS.format(name=name)}; launch without --after")
     if not w.get("session") or w.get("transport") == HEADLESS:
         raise FleetError(f"{why}: {after}'s worker ran on {w['provider']} without a session Fleet named, so "
                          "there is none to continue; launch without --after")
@@ -5059,6 +5088,8 @@ def plan_after(state: dict, cfg: dict, tickets: dict, new: list[str]) -> None:
             raise FleetError(f"{why}: {i} is {t['tier']}; only {' or '.join(WARM_TIERS)} tickets start warm")
         if not resumable(provider(cfg, t["provider"])):
             raise FleetError(f"{why}: {t['provider']}'s adapter cannot resume a session")
+        if implementation_transport(cfg, provider(cfg, t["provider"])) == HEADLESS:
+            raise FleetError(f"{why}: {WARM_HEADLESS.format(name=t['provider'])}; drop after")
         if (t["provider"], t["model"], t["effort"]) != (earlier["provider"], earlier["model"], earlier["effort"]):
             raise FleetError(f"{why}: a session continues only on the same provider, model and effort, and {i} "
                              f"plans {warm_route_text(t['provider'], t['model'], t['effort'])} while {after} plans "
@@ -5712,12 +5743,14 @@ def start_line(term, run: str, w: dict, waited: float) -> str | None:
         return line
     if (rest := LAUNCH_EXIT_CHECK_S - waited) > 0:
         time.sleep(rest)
-    return early_exit_line(term, w) or line
+    # A runner's own refusal has no CLI exit to report; under tmux nothing above looked for it.
+    return early_exit_line(term, w) or line or args_refused_line(w)
 
 
 def early_exit_line(term, w: dict) -> str | None:
     """NOT STARTED for a worker whose CLI has already exited non-zero, with the end of its screen. A runner's own
-    refusals (`refused`, NUDGE_REFUSED) are reported by typed_start_line, and an exit 0 is left to wait's EXITED."""
+    refusals (`refused`, NUDGE_REFUSED) are reported by typed_start_line and start_line, and an exit 0 is left to
+    wait's EXITED."""
     data = this_receipt(w)
     rc = data.get("returncode")
     if data.get("refused") or type(rc) is not int or rc in (0, NUDGE_REFUSED):

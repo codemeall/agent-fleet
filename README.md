@@ -47,6 +47,7 @@ A worker stops at its CLI's folder-trust screen until someone answers it. Open `
   - **[cmux](https://github.com/manaflow-ai/cmux)** (macOS) running with a reachable socket, optional, for workers in visible panes beside the lead (`backend=cmux`)
 - At least one installed, authenticated worker CLI: `claude` or `codex` (`cursor-agent`, `agy` and `opencode` adapters ship disabled; `fleet provider enable <name>` turns one on). The default review mode has a second model family review each heavy ticket, so it needs both; with one CLI, ask for `review=off` and give the lead your reason
 - Workers run the models your own CLIs are set to: Claude's heavy and review tiers read `~/.claude/settings.json`, and Codex's heavy, standard and review tiers read `~/.codex/config.toml`, then Codex's own model list. `fleet doctor` shows what each tier runs, and a tier `model` in your config pins one ([providers](skill/references/providers.md#keeping-models-current))
+- Workers on tmux get the environment Fleet's tmux server started with, not your current shell's: after changing an API key, a proxy or a setting such as `CLAUDE_CODE_USE_BEDROCK`, run `tmux -L fleet kill-server` when no worker is live ([init](skill/references/commands.md#init))
 - If `fleet doctor` says a tier model is `NOT OFFERED`, your account does not list that model: `fleet models <provider>` shows what it does, and one tier line in your config picks another
 - **Node.js 18+** for the installer (not needed at runtime)
 

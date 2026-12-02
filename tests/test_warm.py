@@ -233,6 +233,26 @@ class Refusals(WarmCase):
                      "reviewer's adapter cannot resume a session (it needs a {session} slot and session/resume "
                      "fields); launch without --after")
 
+    def test_headless_implementation_workers(self):
+        """A one-shot run has no session slot: before, the ticket started cold on a prompt written for a warm one."""
+        self.two()
+        self.finish()
+        self.cfg["providers"]["writer"].update(headless_worker="{bin} -p --model {model} --effort {effort} {prompt}",
+                                               implementation_transport="headless")
+        self.prompt("02", "--force")  # written again for a headless run, as launch asks once the transport changed
+        self.refused(self.warm(expected=1),
+                     "02 cannot continue 01's session (--after 01): writer's implementation workers run headless "
+                     "(implementation_transport), and a one-shot run cannot continue a session; launch without --after")
+
+    def test_plan_refuses_after_for_headless_implementation_workers(self):
+        self.cfg["providers"]["writer"].update(headless_worker="{bin} -p --model {model} --effort {effort} {prompt}")
+        self.cfg["defaults"]["implementation_transport"] = "headless"
+        self.call("init", "demo", "--workspace", "workspace:1", "--review", "off", *self.off_reason("off"))
+        out = self.call("plan", "demo", "--file", self.plan_file([
+            {"id": "01", "files": ["owned.txt"]}, {"id": "02", "files": ["next.txt"], "after": "01"}]), expected=1)
+        self.assertIn('02: after "01": writer\'s implementation workers run headless (implementation_transport), and '
+                      "a one-shot run cannot continue a session; drop after", out)
+
     def test_another_model_or_effort(self):
         self.cfg["providers"]["writer"]["tiers"]["light"] = {"model": "writer-mini", "effort": "high"}
         self.two({"tier": "light"})
