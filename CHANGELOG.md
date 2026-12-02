@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The provider notes say what a Claude worker's permissions are, not only what its mode allows.** Three places listed the commands `acceptEdits` approves (`rm`, `rmdir`, `mv`, `cp`, `sed`) without saying that Fleet's worker settings make those five prompt the owner. The notes now state the rules first and then what is still unprompted: `mkdir`, `touch` and a redirect into the working directory. They also say that turning the hooks off (`signals = ""`) drops a worker's ask and deny rules, and that a worktree run keeps those writes out of the checkout until `accept`. Documentation only; the behaviour is unchanged.
+
 ## 0.1.0-preview.41
 
 The first preview meant for public use: tmux is the default backend, Claude Code and Codex are the default worker adapters, tiers follow the models your own CLIs are set to, and Claude workers carry their ticket's name in Claude Code's own views.
