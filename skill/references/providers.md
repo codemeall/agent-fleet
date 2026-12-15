@@ -11,7 +11,7 @@ What each shipped adapter was last checked against, from the changelog and the r
 | Adapter | CLI (`bin`) | Version | Checked | How |
 | --- | --- | --- | --- | --- |
 | `claude`, `claude-co` | Claude Code (`claude`) | 2.1.318 (2.1.284 earlier); 2.1.326 for the quit sequence and the permission prompt | 2026-11-04 (2026-09-30; 2026-11-17) | Flags read from `--help` only; on 2.1.326, `/exit` was live-checked in tmux at an idle prompt and at a Bash permission prompt, with and without `escape` first |
-| `codex` | Codex CLI (`codex`) | 0.156.1; tier models from 0.172.0's catalog (2026-12-01); 0.167.0 for the quit sequence and the rate-limit menu | 2026-09-30 (2026-11-17) | Flags read from `--help` only; on 0.167.0, `/quit` was live-checked in tmux after a turn, with and without `notice.hide_rate_limit_model_nudge`, and at an approval prompt, with and without `escape` first |
+| `codex` | Codex CLI (`codex`) | 0.156.1; tier models from 0.177.4's catalog (2026-12-15); 0.167.0 for the quit sequence and the rate-limit menu | 2026-09-30 (2026-11-17) | Flags read from `--help` only; on 0.167.0, `/quit` was live-checked in tmux after a turn, with and without `notice.hide_rate_limit_model_nudge`, and at an approval prompt, with and without `escape` first |
 | `cursor` | Cursor Agent (`cursor-agent`) | 2026.09.28-64d2043 | 2026-09-30 | Flags read from `--help` only |
 | `agy` | Antigravity (`agy`) | 1.3.0 live; models and efforts listed on 1.3.1, 1.4.8 and 1.5.21 | 2026-10-06 (listing 2026-12-01) | Live-checked on 1.3.0; later versions only listed, not launched |
 | `opencode` | OpenCode (`opencode`) | 1.18.34 | 2026-10-06 | Live-checked |
@@ -211,7 +211,7 @@ The followed model is whatever your CLI is set to, with no floor: Claude Code se
 | Provider | Tiers that follow | Read from | Without either |
 | --- | --- | --- | --- |
 | Claude | `heavy`, `review` | `~/.claude/settings.json` (`model`) | `opus` |
-| Codex | `heavy`, `standard`, `review` | `~/.codex/config.toml` (`model`), then `~/.codex/models_cache.json` | `gpt-6.2-sol` |
+| Codex | `heavy`, `standard`, `review` | `~/.codex/config.toml` (`model`), then `~/.codex/models_cache.json` | `gpt-6.3-astra` |
 | Cursor, Antigravity, OpenCode | none | | their shipped tier models |
 
 The other tiers stay as written: Claude's `standard` and `light` use the `sonnet` alias, which Claude Code itself points at the newest Sonnet, and Codex's `light` stays on its small model. A second account (`extends`) reads its own directory. `fleet doctor` names the tiers that follow, the model and the file (`tiers heavy, review follow the CLI's model (fable, from its settings.json)`), and checks that model like any other tier model. A plan still records the exact model each ticket was planned with, and every command reads the files again, so a model you change in the CLI applies to tickets planned after that.
@@ -220,7 +220,7 @@ To pin a tier, set its `model` in your config: that turns the shipped follow off
 
 ```toml
 [providers.codex.tiers.heavy]
-model = "gpt-6.1-sol"        # pinned: no longer follows ~/.codex/config.toml
+model = "gpt-6.2-sol"        # pinned: no longer follows ~/.codex/config.toml
 ```
 
 For the tiers that do not follow: when a provider ships new models, `fleet models <provider> [filter]` lists what the account offers, then override the tier in the user config (with `family` for a mixed adapter) and run `fleet doctor`. No Fleet release is needed. Shipped defaults are refreshed in releases and noted in the changelog.
@@ -239,7 +239,7 @@ For the tiers that do not follow: when a provider ships new models, `fleet model
 
 `family_prefixes` (model ID prefix = family) labels models by name, so a model the CLI adds later gets a family without a config edit. The longest matching prefix wins; an exact `model_families` or `models_allow` entry, or a tier that runs the model with its own `family`, beats it. Cursor ships prefixes for every vendor it lists (`claude-` = Anthropic, `gpt-` = OpenAI, `gemini-` = Google, `grok-` = xAI, and so on); on the account it was checked with, only `auto` was left without one. Antigravity ships `gemini-`, `claude-` and `gpt-oss-`, so its Claude and GPT-OSS models count as Anthropic and OpenAI. OpenCode ships one per lab that serves its own models (`openrouter/anthropic/`, `huggingface/Qwen/`, …). Resellers and fine-tune houses (`openrouter/nvidia/`, `openrouter/perplexity/`, `openrouter/bytedance/`, most of `opencode/`) have none, because their models are built on other labs' models; pass an accurate `--family` or add an exact entry for one of those.
 
-`efforts` lists the effort levels a CLI accepts when it cannot report them per model. Claude ships `low, medium, high, xhigh, max` from `claude --help`; that is CLI-wide, so whether a given model accepts a level is only proven at launch. Tier efforts, plans and review launches outside the list are refused. Antigravity ships `low, medium, high, xhigh, max` from `agy --help` (1.3.1 and 1.4.8). Codex reports efforts per model in its catalog; Cursor encodes effort in the model ID; OpenCode's interactive TUI has no effort flag, so its tiers carry none.
+`efforts` lists the effort levels a CLI accepts when it cannot report them per model. Claude ships `low, medium, high, xhigh, max` from `claude --help`; that is CLI-wide, so whether a given model accepts a level is only proven at launch. Tier efforts, plans and review launches outside the list are refused. Antigravity ships `low, medium, high, xhigh, max` from `agy --help` (1.3.1 and 1.4.8). Codex reports efforts per model in its catalog. For example, the account checked on 2026-12-15 offered `persistent` on `gpt-6.3-astra`. Check `fleet models codex` before selecting an effort. Cursor encodes effort in the model ID; OpenCode's interactive TUI has no effort flag, so its tiers carry none.
 
 Codex's list comes from `codex debug models`, a debug command that refreshes its catalog over the network and may change between Codex versions. If it fails, doctor reports "model list failed" without failing. When the catalog marks a tier model for retirement, doctor warns (`RETIRING: gpt-5.5 retires 2026-10-14, switch to gpt-5.6-sol`) without failing, and `fleet models codex` shows the date and replacement.
 

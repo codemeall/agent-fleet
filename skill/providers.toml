@@ -198,7 +198,7 @@ trust = "codex-flag"
 add_dir = "--add-dir {dir}"
 models = "codex debug models"
 model_config = "config.toml"
-# Codex 0.172.0 keeps the catalog `codex debug models` prints in $CODEX_HOME/models_cache.json, in picker order.
+# Codex 0.177.4 keeps the catalog `codex debug models` prints in $CODEX_HOME/models_cache.json, in picker order.
 model_catalog = "models_cache.json"
 default_home = "~/.codex"
 family = "openai"
@@ -207,10 +207,10 @@ max = 2
 # heavy, standard and review follow the owner's own Codex: config.toml's model, else the first model of its cached
 # catalog (the newest go-to model), else the ID below. light stays pinned to the small model; doctor says when
 # the account stops offering it.
-tiers.heavy = { model = "gpt-6.2-sol", effort = "high", follow = "cli" }
-tiers.standard = { model = "gpt-6.2-sol", effort = "medium", follow = "cli" }
+tiers.heavy = { model = "gpt-6.3-astra", effort = "high", follow = "cli" }
+tiers.standard = { model = "gpt-6.3-astra", effort = "medium", follow = "cli" }
 tiers.light = { model = "gpt-6-luna", effort = "medium" }
-tiers.review = { model = "gpt-6.2-sol", effort = "high", follow = "cli" }
+tiers.review = { model = "gpt-6.3-astra", effort = "high", follow = "cli" }
 
 [providers.cursor]
 # Parked until launch is reliable on Claude and Codex (#83): `fleet provider enable cursor`, then `fleet doctor cursor`.

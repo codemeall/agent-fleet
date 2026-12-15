@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-preview.42
+
+- Codex heavy, standard and review tiers now fall back to `gpt-6.3-astra` when neither the CLI config nor the cached catalog supplies a model. Existing pins still win. Light stays on `gpt-6-luna`. Run `fleet models codex` to check your account’s models and reasoning levels.
 
 - **Worker prompts keep a worker clear of permission prompts nobody answers.** A live smoke on Claude Code 2.1.334 stopped three ways at a prompt with no owner there: a first command that used a shell variable ("A variable in this command can't be checked before it runs"), `echo "grep exit: $?"` chained after a ticket's check, and a reviewer's `shasum`. Every role's prompt now says to read files with the file tool, to run each check exactly as given and alone, and to leave out shell variables, loops, `$(…)` and chains of commands. A reviewer, investigator or judge is also told which commands run unasked. With the rule, both writers handed back in every later run. A Claude reviewer in a TUI can still stop at a prompt for a command outside Claude's read-only set (one run in two); `review_transport = "headless"` removes that, and the smoke passed end to end with it.
 - **A report's `fleet` block no longer lists commands run only to look.** A Codex writer reported `git diff --no-index -- /dev/null <file>` as a check; it exits 1 whenever there is a difference, so strict acceptance refused a correct ticket. The report template now says to leave such a command out of `checks`.

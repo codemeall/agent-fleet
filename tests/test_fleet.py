@@ -630,6 +630,16 @@ class Models(unittest.TestCase):
         self.assertEqual(list(fleet.parse_models(text)),
                          ["opencode/big-pickle", "openrouter/z-ai/glm-5.3", "huggingface/deepseek-ai/DeepSeek-V4-Pro"])
 
+    def test_codex_astra_fallback_and_optional_persistent_effort(self):
+        p = fleet.load_config(Path("/nonexistent/config.toml"))["providers"]["codex"]
+        for tier, effort in (("heavy", "high"), ("standard", "medium"), ("review", "high")):
+            self.assertEqual(fleet.resolve_model(p, tier, None, None), ("gpt-6.3-astra", effort))
+        model, effort = fleet.resolve_model(p, "heavy", None, "persistent")
+        for profile in ("worker", fleet.HEADLESS):
+            launch = fleet.build_launch(p, model, effort, "go", profile=profile)
+            self.assertIn("-m gpt-6.3-astra", launch)
+            self.assertIn("model_reasoning_effort=persistent", launch)
+
     def test_catalog_efforts_are_checked(self):
         cat = '{"models": [{"slug": "sol", "supported_reasoning_levels": [{"effort": "low"}]}]}'
         p = {"models": f"echo '{cat}'", "tiers": {"heavy": {"model": "sol", "effort": "high"}}}

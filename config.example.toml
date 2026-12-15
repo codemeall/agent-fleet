@@ -115,7 +115,7 @@ review = "cross-heavy"
 # each tier runs. A tier model set here is a pin and turns that off for the tier; follow = "cli" keeps it on.
 # Models are account-dependent examples: verify availability before assigning work.
 # [providers.codex.tiers.standard]
-# model = "gpt-6-sol"
+# model = "gpt-6.3-astra"
 # effort = "medium"
 # family = "openai"
 
