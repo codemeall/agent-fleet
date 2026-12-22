@@ -9,7 +9,7 @@
 # prompt_marks: screen text that only an open prompt shows (an approval, a menu). While one is on the worker's
 #   screen, send, grant, approve and the gate loop type nothing: its Enter would answer the prompt for the owner.
 # login: a cheap command that needs no model call; ready when its output contains login_ok.
-# models: lists the account's model IDs (a JSON catalog, or `id<TAB>name` / `id - name` lines);
+# models: lists the account's model IDs (a JSON catalog, `id<TAB>name` / `id - name` lines, or `- id` bullets);
 #   doctor checks every tier model, and effort where the catalog lists efforts, against it.
 # model_config + default_home: the CLI's own config file in its account directory (default_home, or the account
 #   variable's directory); its `model` key is the model the CLI itself is set to. JSON for a .json name, else TOML.
@@ -139,7 +139,7 @@ model_config = "settings.json"
 default_home = "~/.claude"
 # The CLI cannot list models, so this is the list. Aliases (from `claude --help`) follow the newest model;
 # full IDs pin one. Only a launch proves the account offers a model.
-models_allow = ["opus", "sonnet", "fable", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-haiku-5-5"]
+models_allow = ["opus", "sonnet", "fable", "claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-haiku-5-5"]
 efforts = ["low", "medium", "high", "xhigh", "max"]    # from `claude --help`; per-model support is checked only at launch
 family = "anthropic"
 plugins = true
@@ -251,7 +251,7 @@ tiers.review = { model = "muse-spark-1.3-max", family = "meta" }
 "deepseek-" = "deepseek"
 
 # Antigravity: checked live with agy 1.3.0 (launch, follow-up, /exit). Disabled until the owner turns it on.
-# Models and efforts below are from `agy models` and `agy --help` on 1.3.1 and 1.4.8 (same lists); neither was launched.
+# Models and efforts below are from `agy models` and `agy --help` on 1.6.0; no Fleet worker was launched on it.
 [providers.agy]
 enabled = false
 bin = "agy"
@@ -271,11 +271,12 @@ family = "mixed"
 family_prefixes = { "gemini-" = "google", "claude-" = "anthropic", "gpt-oss-" = "openai" }
 plugins = false
 max = 1
-# agy 1.5.21 lists only Gemini 4 Hydrogen (low, medium, high, xhigh); the Gemini 3.8 Flash IDs are gone.
-tiers.heavy = { model = "gemini-4-hydrogen-high", effort = "high", family = "google" }
-tiers.standard = { model = "gemini-4-hydrogen-high", effort = "high", family = "google" }
-tiers.light = { model = "gemini-4-hydrogen-medium", effort = "medium", family = "google" }
-tiers.review = { model = "gemini-4-hydrogen-high", effort = "high", family = "google" }
+# agy 1.6.0 lists Gemini Helium and Gemini 4 Hydrogen (low, medium, high, xhigh each). Helium is the newer one, at the
+# same price; its high and medium IDs each answered a print-mode (-p) call on 1.6.0. An older agy may list only Hydrogen.
+tiers.heavy = { model = "gemini-helium-high", effort = "high", family = "google" }
+tiers.standard = { model = "gemini-helium-high", effort = "high", family = "google" }
+tiers.light = { model = "gemini-helium-medium", effort = "medium", family = "google" }
+tiers.review = { model = "gemini-helium-high", effort = "high", family = "google" }
 
 # OpenCode: checked live with opencode 1.18.34 (launch, follow-up, /exit). Disabled until the owner turns it on.
 # Model IDs are provider/model; the shipped tiers assume OpenRouter (`opencode auth login`).
