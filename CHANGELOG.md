@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-preview.44
 
 - **`fleet stop` no longer approves a Cursor or Antigravity worker's pending command.** At an approval prompt both CLIs take Enter as Yes, so stop's `/quit` or `/exit` ran the command the worker was asking about (checked live on Cursor's CLI 2026.11.19 and agy 1.6.2). Their `quit` now opens with `escape`, which refuses it, as Claude's and Codex's already did. Their new `prompt_marks` also make `send`, `grant`, `approve` and the gate loop refuse to type into such a prompt. Upgrade: if your config overrides `quit` for either, put `"escape"` first.
 - **A leading `~` in a provider's `env` is expanded.** Only the account variable's was, so `env = { CURSOR_CONFIG_DIR = "~/…" }` made the CLI create a folder named `~` in the checkout.
