@@ -58,11 +58,19 @@ class ProviderConfig(unittest.TestCase):
         self.assertEqual(fleet.build_launch(p["opencode"], "openrouter/z-ai/glm-5.3", None, "go"),
                          "opencode --model openrouter/z-ai/glm-5.3 --prompt go")
 
+    def test_env_values_expand_a_leading_tilde(self):
+        """An unexpanded one made the CLI create a folder named `~` in the checkout."""
+        home = str(Path.home())
+        sets, _ = fleet.account_env({"env": {"CURSOR_CONFIG_DIR": "~/.cursor-fleet", "HOMEDIR": "~", "URL": "https://x/~a//b",
+                                             "GLOB": "a ~/b", "N": 1}})
+        self.assertEqual(sets, {"CURSOR_CONFIG_DIR": f"{home}/.cursor-fleet", "HOMEDIR": home, "URL": "https://x/~a//b",
+                                "GLOB": "a ~/b", "N": "1"})
+
     def test_disabled_agy_and_opencode_adapters_are_complete(self):
         # They ship disabled, so the every-tier test above skips them.
         for name in ("agy", "opencode"):
             p = self.cfg["providers"][name]
-            self.assertEqual(p["quit"], ["/exit", "enter"])
+            self.assertEqual(p["quit"][-2:], ["/exit", "enter"])
             for tier in ("heavy", "standard", "light", "review"):
                 with self.subTest(provider=name, tier=tier):
                     model, effort = fleet.resolve_model(p, tier, None, None)

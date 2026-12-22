@@ -68,6 +68,10 @@ APPROVAL_PROMPTS = {
     "claude": "Do you want to proceed?\n> 1. Yes\n  2. No\nEsc to cancel \u00b7 Tab to amend",
     "codex": "Would you like to run the following command?\n> 1. Yes, proceed (y)\n  2. No (esc)\n"
              "Press enter to confirm or esc to cancel",
+    "cursor-agent": "Run this command?\nNot in allowlist: touch\n> Run (once) (y)\n  Run Everything (shift+tab)\n"
+                    "  Skip & tell the agent what to do instead (esc or n)",
+    "agy": "Requesting permission for:\n  touch probe.txt\nRun this command?\n> 1. Yes, run command\n  4. No, cancel\n"
+           "  Navigate \u00b7 tab Amend \u00b7 ctrl+g edit/expand command\nesc to cancel",
 }
 
 

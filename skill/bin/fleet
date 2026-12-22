@@ -41,7 +41,7 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "0.1.0-preview.43"  # bump with package.json on release; tests/test_install.py checks they match
+VERSION = "0.1.0-preview.44"  # bump with package.json on release; tests/test_install.py checks they match
 SKILL_DIR = Path(__file__).resolve().parent.parent
 USER_CONFIG = Path(os.environ.get("FLEET_CONFIG", "~/.config/agent-fleet/config.toml")).expanduser()
 HARNESS_SKILL_DIRS = {
@@ -438,8 +438,10 @@ def resolve_extends(providers: dict, name: str, seen: tuple[str, ...] = ()) -> d
 
 
 def account_env(pcfg: dict) -> tuple[dict[str, str], list[str]]:
-    """Variables to set and to clear so an adapter reaches its own account, never an inherited one."""
-    sets = {k: str(Path(v).expanduser()) if k == pcfg.get("account_env") else str(v)
+    """Variables to set and to clear so an adapter reaches its own account, never an inherited one. No shell expands
+    the values (they are quoted), so a leading `~` is expanded here: left alone, a CLI makes a folder named `~`."""
+    sets = {k: str(Path(v).expanduser()) if k == pcfg.get("account_env")
+            else os.path.expanduser(v) if isinstance(v, str) and (v == "~" or v.startswith("~/")) else str(v)
             for k, v in pcfg.get("env", {}).items()}
     var = pcfg.get("account_env")
     return sets, [var] if var and var not in sets else []
