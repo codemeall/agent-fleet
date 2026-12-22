@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-preview.43
+
+- **Shipped models refreshed** (checked 2026-12-22 against the CLIs' own lists). Claude's `models_allow` gains `claude-opus-5-6` and `claude-sonnet-5-6`, which a plan could not pin before; its tiers use the `opus` and `sonnet` aliases, which already run them. Antigravity's tiers move from Gemini 4 Hydrogen to `gemini-helium-high` and `gemini-helium-medium` (agy 1.6.0). On an older agy that does not list them, update it or pin the Hydrogen IDs. Codex, Cursor and OpenCode tiers are unchanged.
+- **Fleet reads model lists printed as bullets.** Where `cursor-agent` is a link to Grok's CLI, it prints `- id` and `* id (default)`, which Fleet read as no models at all, so doctor said "model list failed" without failing. Doctor now names the tiers that binary does not offer, and providers.md says how to tell which program `cursor-agent` is.
+
 ## 0.1.0-preview.42
 
 - Codex heavy, standard and review tiers now fall back to `gpt-6.3-astra` when neither the CLI config nor the cached catalog supplies a model. Existing pins still win. Light stays on `gpt-6-luna`. Run `fleet models codex` to check your account’s models and reasoning levels.
