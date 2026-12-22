@@ -212,6 +212,12 @@ class AdapterSmoke(FleetCase):
     def test_codex_stop_and_send_never_approve_a_prompt(self):
         self.stop_at_an_approval_prompt("codex", notify=True)
 
+    def test_cursor_stop_and_send_never_approve_a_prompt(self):
+        self.stop_at_an_approval_prompt("cursor")
+
+    def test_agy_stop_and_send_never_approve_a_prompt(self):
+        self.stop_at_an_approval_prompt("agy")
+
     def test_codex_with_auto_trust(self):
         """auto_trust adds Codex's session-only trust override, a third -c."""
         self.launch_report_stop("codex", "auto_trust = true", trust_repo=str(self.repo))

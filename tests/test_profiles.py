@@ -142,14 +142,29 @@ class Profiles(unittest.TestCase):
             self.assertIn(words, str(caught.exception))
 
     def test_the_shipped_tui_adapters_cancel_a_prompt_before_quitting(self):
-        """Claude and Codex take Enter at an approval prompt as Yes, so their quit opens with Escape (No) and their
-        prompt_marks stop send from typing into one; both were checked live."""
+        """These CLIs take Enter at an approval prompt as Yes, so their quit opens with Escape (No) and their
+        prompt_marks stop send from typing into one; each was checked live."""
         cfg = shipped("")["providers"]
-        for name, word in (("claude", "/exit"), ("codex", "/quit")):
+        for name, word in (("claude", "/exit"), ("codex", "/quit"), ("cursor", "/quit"), ("agy", "/exit")):
             with self.subTest(name):
                 self.assertEqual(cfg[name]["quit"], ["escape", word, "enter"])
                 self.assertTrue(cfg[name]["prompt_marks"])
                 self.assertTrue(all(m.isascii() for m in cfg[name]["prompt_marks"]))
+
+    def test_marks_find_the_cursor_and_agy_prompts_seen_live(self):
+        """The bottom of real screens (Cursor 2026.11.19, agy 1.6.2), read as send reads them."""
+        screens = {
+            "cursor": " $  git ls-files in .\n Run this command?\n Not in allowlist: git ls-files\n  > Run (once) (y)\n"
+                      "    Add Shell(git ls-files) to allowlist? (tab)\n    Run Everything (shift+tab)\n"
+                      "    Skip & tell the agent what to do instead (esc or n)\n\n      ctrl+r to review changed files\n",
+            "agy": "Requesting permission for:\n   git status\n\nRun this command?\n> 1. Yes, run command\n"
+                   "  2. Yes, and always allow in this conversation\n  3. Yes, and always allow\n  4. No, cancel\n\n"
+                   "  Navigate - tab Amend - ctrl+g edit/expand command\nesc to cancel      accept-edits - Gemini Helium\n"}
+        for name, screen in screens.items():
+            marks = shipped("")["providers"][name]["prompt_marks"]
+            tail = fleet.screen_tail(screen, fleet.PROMPT_SCREEN_LINES)
+            hits = [m for m in marks if m in tail]
+            self.assertGreaterEqual(len(hits), 2, f"{name}: one mark alone can scroll out of the lines read: {hits}")
 
     def test_launch_profile_follows_the_role(self):
         self.assertEqual(fleet.launch_profile({"role": "implementation"}, {"kind": "implement"}), "worker")

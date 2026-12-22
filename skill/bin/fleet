@@ -438,8 +438,10 @@ def resolve_extends(providers: dict, name: str, seen: tuple[str, ...] = ()) -> d
 
 
 def account_env(pcfg: dict) -> tuple[dict[str, str], list[str]]:
-    """Variables to set and to clear so an adapter reaches its own account, never an inherited one."""
-    sets = {k: str(Path(v).expanduser()) if k == pcfg.get("account_env") else str(v)
+    """Variables to set and to clear so an adapter reaches its own account, never an inherited one. No shell expands
+    the values (they are quoted), so a leading `~` is expanded here: left alone, a CLI makes a folder named `~`."""
+    sets = {k: str(Path(v).expanduser()) if k == pcfg.get("account_env")
+            else os.path.expanduser(v) if isinstance(v, str) and (v == "~" or v.startswith("~/")) else str(v)
             for k, v in pcfg.get("env", {}).items()}
     var = pcfg.get("account_env")
     return sets, [var] if var and var not in sets else []

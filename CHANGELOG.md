@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`fleet stop` no longer approves a Cursor or Antigravity worker's pending command.** At an approval prompt both CLIs take Enter as Yes, so stop's `/quit` or `/exit` ran the command the worker was asking about (checked live on Cursor's CLI 2026.11.19 and agy 1.6.2). Their `quit` now opens with `escape`, which refuses it, as Claude's and Codex's already did. Their new `prompt_marks` also make `send`, `grant`, `approve` and the gate loop refuse to type into such a prompt. Upgrade: if your config overrides `quit` for either, put `"escape"` first.
+- **A leading `~` in a provider's `env` is expanded.** Only the account variable's was, so `env = { CURSOR_CONFIG_DIR = "~/…" }` made the CLI create a folder named `~` in the checkout.
+- **Docs:** how to keep Cursor's Run Everything setting away from workers, how to let chosen commands run unasked in agy workers, and that OpenCode 2.4.3 refuses the shipped launch line.
+
 ## 0.1.0-preview.43
 
 - **Shipped models refreshed** (checked 2026-12-22 against the CLIs' own lists). Claude's `models_allow` gains `claude-opus-5-6` and `claude-sonnet-5-6`, which a plan could not pin before; its tiers use the `opus` and `sonnet` aliases, which already run them. Antigravity's tiers move from Gemini 4 Hydrogen to `gemini-helium-high` and `gemini-helium-medium` (agy 1.6.0). On an older agy that does not list them, update it or pin the Hydrogen IDs. Codex, Cursor and OpenCode tiers are unchanged.
